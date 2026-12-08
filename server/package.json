@@ -1,0 +1,21 @@
+{
+  "name": "garage-rabat-serveur",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Serveur de l'application de réservation de garages à Rabat (partie garagiste)",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/garage.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^4.22.3",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1"
+  }
+}
