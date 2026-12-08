@@ -1,0 +1,50 @@
+@startuml classes_garage
+' Diagramme de classes, partie garagiste
+class Utilisateur {
+  +id : int
+  +nom : String
+  +email : String
+  -motDePasse : String  // haché
+  +role : Role
+}
+
+class Garage {
+  +id : int
+  +nom : String
+  +adresse : String
+  +ville : String
+  +horaires : String
+  +telephone : String
+  +statut : StatutGarage
+}
+
+class Prestation {
+  +id : int
+  +type : TypePrestation
+  +dureeMin : int   // multiple de 30
+  +prixMad : Decimal // >= 0
+}
+
+class Creneau {
+  +id : int
+  +debut : DateTime
+  +statut : StatutCreneau
+}
+
+class RendezVous {
+  +id : int
+  +etat : EtatRdv
+}
+
+enum Role { CLIENT GARAGE ADMINISTRATEUR }
+enum StatutGarage { EN_ATTENTE VALIDE REFUSE }
+enum TypePrestation { VIDANGE FREINS DIAGNOSTIC REVISION }
+enum StatutCreneau { LIBRE RESERVE BLOQUE }
+enum EtatRdv { CONFIRME ANNULE TERMINE }
+
+Utilisateur "1" -- "0..1" Garage : gère
+Garage "1" -- "0..*" Prestation : propose
+Garage "1" -- "0..*" Creneau : planifie
+Creneau "0..1" -- "0..1" RendezVous : réserve
+Prestation "1" -- "0..*" RendezVous : concerne
+@enduml

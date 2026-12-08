@@ -1,0 +1,24 @@
+@startuml cas_utilisation_garage
+' Diagramme de cas d'utilisation, partie garagiste (UC5) et validation (UC6)
+left to right direction
+actor "Garagiste" as G
+actor "Administrateur" as A
+
+rectangle "Application de réservation de garages" {
+  usecase "UC5 - Gérer le profil du garage (BF2)" as UC5a
+  usecase "UC5 - Gérer les prestations (BF3)" as UC5b
+  usecase "UC5 - Ouvrir des disponibilités (BF6, BF8)" as UC5c
+  usecase "UC5 - Voir le planning (BF8)" as UC5d
+  usecase "UC5 - Confirmer ou annuler un rendez-vous (BF8, BF9)" as UC5e
+  usecase "UC5 - Bloquer des créneaux (BF8)" as UC5f
+  usecase "UC6 - Valider ou refuser un garage (BF10)" as UC6
+}
+
+G --> UC5a
+G --> UC5b
+G --> UC5c
+G --> UC5d
+G --> UC5e
+G --> UC5f
+A --> UC6
+@enduml
