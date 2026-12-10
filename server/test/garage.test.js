@@ -132,21 +132,36 @@ test('une prestation valide est créée (201) puis listée', async () => {
   assert.equal(liste.corps.length, 2);
 });
 
-test('modifier une prestation d\'un autre garage est refusé (404)', async () => {
+test('modifier une prestation d\'un autre garage est refusé (403)', async () => {
   const a = await garageAvecPrestation('pa@test.com');
   const b = await garageAvecPrestation('pb@test.com');
   const r = await appeler(`/prestations/${a.prestation.id}`, 'PUT', b.cookie,
     { type: 'freins', duree_min: 60, prix_mad: 100 });
-  assert.equal(r.statut, 404);
+  assert.equal(r.statut, 403);
 });
 
-test('supprimer une prestation d\'un autre garage est refusé (404)', async () => {
+test('supprimer une prestation d\'un autre garage est refusé (403)', async () => {
   const a = await garageAvecPrestation('pc@test.com');
   const b = await garageAvecPrestation('pd@test.com');
   const r = await appeler(`/prestations/${a.prestation.id}`, 'DELETE', b.cookie);
-  assert.equal(r.statut, 404);
+  assert.equal(r.statut, 403);
   const { rows } = await pool.query('SELECT 1 FROM prestation WHERE id = $1', [a.prestation.id]);
   assert.equal(rows.length, 1);
+});
+
+test('la liste d\'un garage ne montre jamais les prestations d\'un autre garage (T04.2)', async () => {
+  const a = await garageAvecPrestation('pf@test.com');
+  const b = await garageAvecPrestation('pg@test.com');
+  const liste = await appeler('/prestations', 'GET', b.cookie);
+  assert.equal(liste.statut, 200);
+  assert.equal(liste.corps.length, 1);
+  assert.ok(!liste.corps.some((p) => p.id === a.prestation.id));
+});
+
+test('une prestation inexistante renvoie 404', async () => {
+  const b = await garageAvecPrestation('ph@test.com');
+  const r = await appeler('/prestations/999999', 'DELETE', b.cookie);
+  assert.equal(r.statut, 404);
 });
 
 test('le propriétaire peut modifier et supprimer sa prestation', async () => {

@@ -33,6 +33,20 @@ function sansGarage(res) {
   return res.status(409).json({ erreur: "Créez d'abord le profil de votre garage." });
 }
 
+// T04.3 : 404 si la prestation n'existe pas, 403 si elle appartient à un autre garage.
+async function controlerPropriete(res, idPrestation, garageId) {
+  const { rows } = await pool.query('SELECT garage_id FROM prestation WHERE id = $1', [idPrestation]);
+  if (rows.length === 0) {
+    res.status(404).json({ erreur: 'Prestation introuvable.' });
+    return false;
+  }
+  if (rows[0].garage_id !== garageId) {
+    res.status(403).json({ erreur: "Cette prestation appartient à un autre garage." });
+    return false;
+  }
+  return true;
+}
+
 router.get('/', async (req, res, next) => {
   try {
     const garageId = await garageDuCompte(req.utilisateur.id);
@@ -71,13 +85,13 @@ router.put('/:id', async (req, res, next) => {
   try {
     const garageId = await garageDuCompte(req.utilisateur.id);
     if (!garageId) return sansGarage(res);
+    if (!(await controlerPropriete(res, req.params.id, garageId))) return undefined;
     const { rows } = await pool.query(
       `UPDATE prestation SET type = $3, duree_min = $4, prix_mad = $5
        WHERE id = $1 AND garage_id = $2
        RETURNING id, type, duree_min, prix_mad`,
       [req.params.id, garageId, req.body.type, Number(req.body.duree_min), Number(req.body.prix_mad)]
     );
-    if (rows.length === 0) return res.status(404).json({ erreur: 'Prestation introuvable.' });
     return res.json(rows[0]);
   } catch (err) {
     return next(err);
@@ -90,11 +104,8 @@ router.delete('/:id', async (req, res, next) => {
   try {
     const garageId = await garageDuCompte(req.utilisateur.id);
     if (!garageId) return sansGarage(res);
-    const { rowCount } = await pool.query(
-      'DELETE FROM prestation WHERE id = $1 AND garage_id = $2',
-      [req.params.id, garageId]
-    );
-    if (rowCount === 0) return res.status(404).json({ erreur: 'Prestation introuvable.' });
+    if (!(await controlerPropriete(res, req.params.id, garageId))) return undefined;
+    await pool.query('DELETE FROM prestation WHERE id = $1 AND garage_id = $2', [req.params.id, garageId]);
     return res.status(204).end();
   } catch (err) {
     return next(err);
