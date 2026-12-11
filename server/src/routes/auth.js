@@ -5,7 +5,7 @@
 const express = require('express');
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const pool = require('../db');
 
 const ROLES_INSCRIPTION = ['client', 'garage'];
