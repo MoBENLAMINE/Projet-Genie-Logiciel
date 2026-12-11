@@ -5,11 +5,13 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const { router: garagesRouter } = require('./routes/garages');
 const prestationsRouter = require('./routes/prestations');
+const { creerAuth } = require('./routes/auth');
 
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
+app.use('/auth', creerAuth());
 app.use('/garages', garagesRouter);
 app.use('/prestations', prestationsRouter);
 
