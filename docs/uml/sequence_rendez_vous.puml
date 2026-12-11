@@ -1,0 +1,32 @@
+@startuml sequence_rendez_vous
+' Diagramme de séquence : prise de rendez-vous (flux PRÉVU, Sprint 2, non codé)
+title Prise de rendez-vous (flux prévu)
+actor "Client" as C
+participant "Application" as APP
+database "PostgreSQL" as DB
+actor "Garagiste" as G
+
+C -> APP : rechercher des garages (ville)
+APP -> DB : SELECT garages valides de la ville
+DB --> APP : liste
+APP --> C : liste des garages
+
+C -> APP : choisir un garage et une prestation
+APP -> DB : SELECT prestation WHERE garage_id
+APP -> DB : SELECT creneau WHERE garage_id AND statut = 'libre' (index ix_creneau_libre)
+DB --> APP : créneaux libres
+APP --> C : créneaux de 30 min affichés
+
+C -> APP : réserver le créneau
+APP -> DB : BEGIN
+APP -> DB : UPDATE creneau SET statut='reserve', rendez_vous_id=... WHERE id AND statut='libre'
+alt créneau déjà pris (0 ligne modifiée)
+  APP -> DB : ROLLBACK
+  APP --> C : 409 Créneau indisponible
+else réservé
+  APP -> DB : INSERT rendez_vous (client, prestation, creneau)
+  APP -> DB : COMMIT
+  APP --> C : 201 rendez-vous confirmé
+  APP --> G : notification d'un nouveau rendez-vous
+end
+@enduml
