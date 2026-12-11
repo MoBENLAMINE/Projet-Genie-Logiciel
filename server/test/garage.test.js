@@ -158,3 +158,23 @@ test('le propriétaire peut modifier et supprimer sa prestation', async () => {
   const suppr = await appeler(`/prestations/${a.prestation.id}`, 'DELETE', a.cookie);
   assert.equal(suppr.statut, 204);
 });
+
+// ---- Suppression et rendez-vous (T04.4) ----
+
+test('supprimer une prestation avec un rendez-vous à venir est refusé (409)', async () => {
+  const a = await garageAvecPrestation('pf@test.com');
+  await pool.query(
+    "INSERT INTO rendez_vous (prestation_id, debut, statut) VALUES ($1, NOW() + INTERVAL '2 days', 'a_venir')",
+    [a.prestation.id]
+  );
+  const r = await appeler(`/prestations/${a.prestation.id}`, 'DELETE', a.cookie);
+  assert.equal(r.statut, 409);
+  const { rows } = await pool.query('SELECT 1 FROM prestation WHERE id = $1', [a.prestation.id]);
+  assert.equal(rows.length, 1);
+});
+
+test('supprimer une prestation sans rendez-vous est accepté (204)', async () => {
+  const a = await garageAvecPrestation('pg@test.com');
+  const r = await appeler(`/prestations/${a.prestation.id}`, 'DELETE', a.cookie);
+  assert.equal(r.statut, 204);
+});

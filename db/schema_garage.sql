@@ -38,6 +38,16 @@ CREATE TABLE IF NOT EXISTS prestation (
     CONSTRAINT ck_prestation_prix  CHECK (prix_mad >= 0)
 );
 
+-- T04.4 : rendez-vous liés à une prestation (table minimale, nécessaire pour refuser la suppression
+-- d'une prestation qui a un rendez-vous à venir). Le modèle complet du Sprint 2 pourra l'enrichir.
+CREATE TABLE IF NOT EXISTS rendez_vous (
+    id            SERIAL PRIMARY KEY,
+    prestation_id INTEGER NOT NULL REFERENCES prestation (id),
+    debut         TIMESTAMP NOT NULL,
+    statut        VARCHAR(20) NOT NULL DEFAULT 'a_venir',
+    CONSTRAINT ck_rendez_vous_statut CHECK (statut IN ('a_venir', 'annule', 'termine'))
+);
+
 -- T05.1 : créneaux de 30 minutes par garage (contraintes statut et rendez-vous, unicité du début)
 CREATE TABLE IF NOT EXISTS creneau (
     id          SERIAL PRIMARY KEY,

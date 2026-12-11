@@ -85,11 +85,22 @@ router.put('/:id', async (req, res, next) => {
 });
 
 // T04.3 : suppression limitée aux prestations du garage du compte connecté.
-// (La règle « refuser si rendez-vous à venir » (T04.4) dépend de la table rendez_vous, prévue au Sprint 2.)
+// T04.4 : refus (409) si la prestation a un rendez-vous à venir.
 router.delete('/:id', async (req, res, next) => {
   try {
     const garageId = await garageDuCompte(req.utilisateur.id);
     if (!garageId) return sansGarage(res);
+    const { rows: avenir } = await pool.query(
+      `SELECT 1 FROM rendez_vous r
+         JOIN prestation p ON p.id = r.prestation_id
+        WHERE r.prestation_id = $1 AND p.garage_id = $2
+          AND r.statut = 'a_venir' AND r.debut > NOW()
+        LIMIT 1`,
+      [req.params.id, garageId]
+    );
+    if (avenir.length > 0) {
+      return res.status(409).json({ erreur: 'Cette prestation a un rendez-vous à venir.' });
+    }
     const { rowCount } = await pool.query(
       'DELETE FROM prestation WHERE id = $1 AND garage_id = $2',
       [req.params.id, garageId]
