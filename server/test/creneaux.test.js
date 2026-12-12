@@ -158,3 +158,24 @@ test("l'index partiel ix_creneau_libre existe", async () => {
   const { rows } = await pool.query("SELECT 1 FROM pg_indexes WHERE indexname = 'ix_creneau_libre'");
   assert.equal(rows.length, 1);
 });
+
+// Critère d'acceptation de T05.2 : six jours de 9 h à 18 h donnent 108 créneaux, et relancer la même période n'en ajoute aucun.
+test('six jours de 9 h à 18 h donnent 108 créneaux, relancés sans doublon', async () => {
+  const uid = await creerUtilisateur('g9@test.com', 'garage');
+  await creerGarage(uid);
+  const cookie = cookiePour(uid, 'garage');
+  const jours = ['14', '15', '16', '17', '18', '19'];
+  let total = 0;
+  for (const j of jours) {
+    const r = await appeler('/creneaux/ouvrir', 'POST', cookie, { debut: `2026-12-${j}T09:00`, fin: `2026-12-${j}T18:00` });
+    assert.equal(r.statut, 201);
+    total += r.corps.ajoutes;
+  }
+  assert.equal(total, 108);
+  assert.equal(await compterCreneaux(), 108);
+  for (const j of jours) {
+    const r = await appeler('/creneaux/ouvrir', 'POST', cookie, { debut: `2026-12-${j}T09:00`, fin: `2026-12-${j}T18:00` });
+    assert.deepEqual(r.corps, { ajoutes: 0 });
+  }
+  assert.equal(await compterCreneaux(), 108);
+});
