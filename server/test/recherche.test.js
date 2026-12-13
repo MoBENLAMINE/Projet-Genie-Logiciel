@@ -80,6 +80,13 @@ test('la recherche ne renvoie que les garages validés de la ville demandée', a
   assert.deepEqual(corps.map((g) => g.nom).sort(), ['Garage Agdal', 'Garage Hay']);
 });
 
+test('une ville sans garage donne une liste vide', async () => {
+  await creerGarage({ nom: 'Garage Agdal', ville: 'Rabat', prestations: ['vidange'] });
+  const { statut, corps } = await lire('/garages?ville=Marrakech');
+  assert.equal(statut, 200);
+  assert.deepEqual(corps, []);
+});
+
 test('la recherche filtre sur le type de prestation et regroupe les prestations par garage', async () => {
   await creerGarage({ nom: 'Garage Mixte', ville: 'Rabat', prestations: ['vidange', 'freins'] });
   await creerGarage({ nom: 'Garage Freins', ville: 'Rabat', prestations: ['freins'] });
