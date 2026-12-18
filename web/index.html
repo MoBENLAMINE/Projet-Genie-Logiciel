@@ -4,20 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Garabat : trouver un garage à Rabat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="entete">
-    <div class="conteneur entete-ligne">
+  <header class="navbar">
+    <div class="navbar-gauche">
       <a class="marque" href="#/">
-        <span class="logo" aria-hidden="true">G</span>
-        <span class="nom-marque">Garab<span class="accent">at</span></span>
+        <span class="logo" aria-hidden="true">GB</span>
+        <span class="nom-marque">Ga<span class="c1">r</span><span class="c2">a</span><span class="accent">bat</span></span>
       </a>
-      <span class="ville-active">Rabat</span>
+      <nav class="liens" aria-label="Principal">
+        <a class="lien actif" href="#/">Rechercher</a>
+        <span class="lien inactif" title="Bientôt disponible">Mes rendez-vous</span>
+      </nav>
     </div>
+    <div class="avatar" aria-hidden="true">YA</div>
   </header>
 
-  <main id="app" class="conteneur" tabindex="-1"></main>
+  <main id="app" class="contenu" tabindex="-1"></main>
 
   <div id="notification" class="notification" role="status" hidden></div>
 

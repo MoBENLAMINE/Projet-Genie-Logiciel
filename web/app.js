@@ -1,14 +1,28 @@
 // Site Garabat : recherche de garages (écran 03) et prise de rendez-vous (écran 04).
-// Tout le contenu venant de l'API est écrit avec textContent (jamais innerHTML).
+// Thème sombre de la maquette Figma « Garage Rabat - Maquettes v2 ».
+// Tout contenu venant de l'API est écrit avec textContent (jamais innerHTML).
 'use strict';
 
-const PRESTATIONS = {
-  vidange: 'Vidange',
-  freins: 'Freins',
-  diagnostic: 'Diagnostic',
-  revision: 'Révision',
+const PRESTATIONS = { vidange: 'Vidange', freins: 'Freins', diagnostic: 'Diagnostic', revision: 'Révision' };
+const PHOTOS = ['assets/8113212969e7e3dd.png', 'assets/3dd93907d7f96c86.png', 'assets/cb3184eddafac126.png'];
+const ICONES = {
+  pin: 'assets/0b790ab24e0ca14a.svg',
+  wrench: 'assets/29775ffb564bb1c5.svg',
+  calendrier: 'assets/96e9f9bfb963f4f8.svg',
+  recherche: 'assets/f3e7ce611c72adb9.svg',
+  coche: 'assets/188ee617b0d19034.svg',
+  cocheTeal: 'assets/1b9ecdc6e7b9cc05.svg',
+  cocheOption: 'assets/1b379ee34d735a03.svg',
+  etoile: 'assets/e275156eb267c7ce.svg',
+  pinPetit: 'assets/7f91d45d89b737b0.svg',
+  fleche: 'assets/e4dee7deef370c58.svg',
+  flecheClaire: 'assets/5a5c4cb556a640a6.svg',
+  horloge: 'assets/de61cb6c9941e01a.svg',
+  calendrierSombre: 'assets/081aea20c28563a8.svg',
 };
-const JOURS_AFFICHES = 5;
+// Positions des pastilles de prix sur la carte (coordonnées de la maquette, dans un cadre de 440 × 852).
+const POSITIONS_PASTILLES = [[59, 119], [249, 249], [329, 539], [149, 599], [39, 329]];
+const NB_JOURS = 6;
 const DEFAULT_VILLE = 'Rabat';
 
 class ErreurApi extends Error {
@@ -23,12 +37,12 @@ class ErreurApi extends Error {
 
 const $ = (selecteur) => document.querySelector(selecteur);
 
-// Crée un élément. Les enfants textuels sont ajoutés en texte brut.
 function el(balise, attributs = {}, ...enfants) {
   const noeud = document.createElement(balise);
   for (const [cle, valeur] of Object.entries(attributs)) {
     if (valeur === undefined || valeur === null || valeur === false) continue;
     if (cle === 'className') noeud.className = valeur;
+    else if (cle === 'style') noeud.setAttribute('style', valeur);
     else if (cle.startsWith('on')) noeud.addEventListener(cle.slice(2), valeur);
     else noeud.setAttribute(cle, valeur === true ? '' : String(valeur));
   }
@@ -38,6 +52,8 @@ function el(balise, attributs = {}, ...enfants) {
   }
   return noeud;
 }
+
+const icone = (nom, classe = '') => el('img', { src: ICONES[nom], alt: '', className: classe, 'aria-hidden': 'true' });
 
 function vueCourante(contenu) {
   const app = $('#app');
@@ -72,7 +88,6 @@ async function api(chemin, { methode = 'GET', corps } = {}) {
   return donnees;
 }
 
-// Date locale au format AAAA-MM-JJ.
 function dateISO(d) {
   const mois = String(d.getMonth() + 1).padStart(2, '0');
   const jour = String(d.getDate()).padStart(2, '0');
@@ -85,34 +100,35 @@ function ajouterJours(iso, n) {
   return dateISO(d);
 }
 
-// Créneau au format AAAA-MM-JJTHH:MM (heure locale de Rabat, sans fuseau, comme l'API).
 function formaterCreneau(d) {
   return `${dateISO(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-function avancer30Minutes(creneau) {
+function avancerMinutes(creneau, minutes) {
   const d = new Date(`${creneau}:00`);
-  d.setMinutes(d.getMinutes() + 30);
+  d.setMinutes(d.getMinutes() + minutes);
   return formaterCreneau(d);
 }
 
 const heureDe = (creneau) => creneau.slice(11, 16);
 const dateDe = (creneau) => creneau.slice(0, 10);
+const majuscule = (texte) => texte.charAt(0).toUpperCase() + texte.slice(1);
 
-function formaterDateLongue(iso) {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  });
+function jourLong(iso) {
+  return majuscule(new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
 }
 
-function formaterJourCourt(iso) {
+function jourCourt(iso) {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+}
+
+function dateLongue(iso) {
   return new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 const formaterMAD = (montant) => `${Number(montant).toLocaleString('fr-FR')} MAD`;
-const libelleDuree = (minutes) => `${minutes} min`;
 
-function lienAvecParametres(base, parametres) {
+function lien(base, parametres) {
   const query = Object.entries(parametres)
     .filter(([, v]) => v !== undefined && v !== null && v !== '')
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
@@ -121,8 +137,7 @@ function lienAvecParametres(base, parametres) {
 }
 
 function parametresDuHash() {
-  const morceaux = location.hash.split('?');
-  return new URLSearchParams(morceaux[1] || '');
+  return new URLSearchParams(location.hash.split('?')[1] || '');
 }
 
 // ---------- Recherche (écran 03) ----------
@@ -132,89 +147,116 @@ async function vueRecherche() {
   const ville = parametres.get('ville') || DEFAULT_VILLE;
   const prestation = parametres.get('prestation') || 'vidange';
   const date = parametres.get('date') || ajouterJours(dateISO(new Date()), 1);
-  const aujourdhui = dateISO(new Date());
 
   const champVille = el('input', { id: 'ville', type: 'text', value: ville, maxlength: 100, required: true });
   const champPrestation = el('select', { id: 'prestation' },
     ...Object.entries(PRESTATIONS).map(([valeur, libelle]) =>
       el('option', { value: valeur, selected: valeur === prestation }, libelle)));
-  const champDate = el('input', { id: 'date', type: 'date', value: date, min: aujourdhui, required: true });
+  const champDate = el('input', { id: 'date', type: 'date', value: date, min: dateISO(new Date()), required: true });
 
-  const formulaire = el('form', {
-    className: 'carte recherche',
+  const barre = el('form', {
+    className: 'carte barre-recherche',
     onsubmit: (e) => {
       e.preventDefault();
-      location.hash = lienAvecParametres('#/', {
+      location.hash = lien('#/', {
         ville: champVille.value.trim() || DEFAULT_VILLE,
         prestation: champPrestation.value,
         date: champDate.value,
       });
     },
   },
-    el('div', { className: 'champ' }, el('label', { for: 'ville' }, 'Ville'), champVille),
-    el('div', { className: 'champ' }, el('label', { for: 'prestation' }, 'Prestation'), champPrestation),
-    el('div', { className: 'champ' }, el('label', { for: 'date' }, 'Date souhaitée'), champDate),
-    el('button', { type: 'submit', className: 'bouton bouton-principal' }, 'Rechercher'));
+    el('div', { className: 'segment' }, icone('pin'),
+      el('div', { style: 'flex:1;min-width:0' },
+        el('label', { for: 'ville' }, 'VILLE'), champVille)),
+    el('div', { className: 'segment' }, icone('wrench'),
+      el('div', { style: 'flex:1;min-width:0' },
+        el('label', { for: 'prestation' }, 'PRESTATION'), champPrestation)),
+    el('div', { className: 'segment' }, icone('calendrier'),
+      el('div', { style: 'flex:1;min-width:0' },
+        el('label', { for: 'date' }, 'DATE'), champDate)),
+    el('button', { type: 'submit', className: 'bouton bouton-recherche' }, icone('recherche'), 'Rechercher'));
 
-  vueCourante([
-    el('h1', {}, `Trouver un garage à ${ville}`),
-    el('p', { className: 'sous-titre' }, 'Garages validés par notre équipe, avec leurs prestations et tarifs.'),
-    formulaire,
-    el('div', { className: 'chargement', id: 'resultats' }, 'Recherche en cours…'),
-  ]);
+  const zone = el('div', { className: 'chargement' }, 'Recherche en cours…');
+  vueCourante([barre, zone]);
 
   let garages;
   try {
-    garages = await api(lienAvecParametres('/garages', { ville, prestation }));
+    garages = await api(lien('/garages', { ville, prestation }));
   } catch (err) {
-    $('#resultats').className = 'alerte';
-    $('#resultats').textContent = err.message;
+    zone.className = 'alerte';
+    zone.textContent = err.message;
     return;
   }
-
-  // Tri par prix croissant de la prestation recherchée (la liste ne contient que ce type).
   garages.sort((a, b) => (a.prestations[0]?.prix_mad ?? 0) - (b.prestations[0]?.prix_mad ?? 0));
 
-  const zone = $('#resultats');
   if (garages.length === 0) {
     zone.className = 'vide';
     zone.textContent = `Aucun garage ne propose ${PRESTATIONS[prestation].toLowerCase()} à ${ville} pour le moment.`;
     return;
   }
 
-  zone.className = '';
-  zone.replaceChildren(
-    el('div', { className: 'entete-resultats' },
-      el('h2', {}, `${garages.length} garage${garages.length > 1 ? 's' : ''} disponible${garages.length > 1 ? 's' : ''}`),
-      el('p', {}, 'Trier par : prix croissant')),
-    el('div', { className: 'grille-garages' }, ...garages.map((g) => carteGarage(g, { ville, prestation, date }))),
-  );
+  const cartes = garages.map((g, i) => carteGarage(g, { ville, prestation, date, photo: PHOTOS[i % PHOTOS.length] }));
+  const plan = carteCarte(garages, { ville, prestation, date });
+
+  vueCourante([
+    barre,
+    el('div', { className: 'division' },
+      el('section', { className: 'resultats' },
+        el('div', { className: 'entete-resultats' },
+          el('h1', {}, `${garages.length} garage${garages.length > 1 ? 's' : ''} disponible${garages.length > 1 ? 's' : ''} à ${ville}`)),
+        el('div', { className: 'grille-garages' }, ...cartes)),
+      plan),
+  ]);
 }
 
-function carteGarage(garage, { ville, prestation, date }) {
+function carteGarage(garage, { ville, prestation, date, photo }) {
   const offre = garage.prestations[0];
+  const reservation = lien(`#/garage/${garage.id}`, { ville, prestation, date });
   return el('article', { className: 'carte garage' },
-    el('div', { className: 'garage-bandeau' },
-      el('span', { className: 'badge' }, 'Validé'),
-      el('span', { className: 'initiale', 'aria-hidden': 'true' }, garage.nom.trim().charAt(0).toUpperCase())),
+    el('div', { className: 'garage-photo' },
+      el('img', { className: 'fond', src: photo, alt: '' }),
+      el('div', { className: 'haut-photo' },
+        el('span', { className: 'pilule verifie' }, icone('coche'), 'Vérifié'))),
     el('div', { className: 'garage-corps' },
       el('h3', { className: 'garage-nom' }, garage.nom),
-      el('p', { className: 'garage-adresse' }, `${garage.adresse}, ${garage.ville}`),
-      el('p', { className: 'garage-horaires' }, `Horaires : ${garage.horaires}`),
-      el('div', { className: 'ligne-prestation' },
-        el('span', { className: 'libelle' }, `${PRESTATIONS[offre.type]} · ${libelleDuree(offre.duree_min)}`),
-        el('span', { className: 'prix' }, formaterMAD(offre.prix_mad))),
-      el('a', {
-        className: 'bouton bouton-principal bouton-bloc',
-        href: lienAvecParametres(`#/garage/${garage.id}`, { ville, prestation, date }),
-        style: 'text-align:center;text-decoration:none;display:block',
-      }, 'Voir les créneaux')));
+      el('div', { className: 'ligne-meta' }, icone('pinPetit'), `${garage.ville} · ${garage.adresse}`),
+      el('div', { className: 'etiquettes' },
+        ...garage.prestations.map((p) => el('span', { className: 'etiquette' }, PRESTATIONS[p.type]))),
+      el('div', { className: 'pied-carte' },
+        el('span', { className: 'prix-depart' }, `Dès ${formaterMAD(offre.prix_mad).replace(' MAD', '')} MAD`),
+        el('a', { className: 'bouton-reserver', href: reservation }, 'Réserver', icone('fleche')))));
+}
+
+// Carte décorative : tracé des rues de la maquette et pastilles de prix des premiers garages.
+function carteCarte(garages, { ville, prestation, date }) {
+  const rues = [
+    ['h', 189, 12, 440], ['h', 429, 16, 440], ['h', 659, 10, 440], ['h', 319, 6, 440],
+    ['v', 129, 12, 852], ['v', 299, 16, 852],
+  ];
+  const elements = rues.map(([sens, pos, epaisseur, longueur]) => el('div', {
+    className: 'rue',
+    style: sens === 'h'
+      ? `left:-1px;top:${pos}px;width:440px;height:${epaisseur}px`
+      : `top:-1px;left:${pos}px;height:852px;width:${epaisseur}px`,
+  }));
+  elements.push(el('div', { className: 'parc', style: 'left:19px;top:479px;width:110px;height:80px' }));
+  elements.push(el('div', { className: 'itineraire' }));
+  elements.push(el('div', { className: 'point-moi', 'aria-hidden': 'true' }));
+  garages.slice(0, POSITIONS_PASTILLES.length).forEach((g, i) => {
+    const [x, y] = POSITIONS_PASTILLES[i];
+    elements.push(el('a', {
+      className: 'pastille-prix',
+      href: lien(`#/garage/${g.id}`, { ville, prestation, date }),
+      style: `left:${x}px;top:${y}px`,
+    }, `${Number(g.prestations[0].prix_mad).toLocaleString('fr-FR')} MAD`));
+  });
+  return el('aside', { className: 'carte carte-plan', 'aria-label': 'Carte des garages' }, ...elements);
 }
 
 // ---------- Prise de rendez-vous (écran 04) ----------
 
-// Un créneau de départ est réservable si le garage est ouvert, que le créneau n'est pas passé,
-// et que les créneaux de 30 minutes suivants (durée / 30) sont tous libres.
+// Un départ est réservable si le créneau n'est pas passé et que les créneaux de 30 minutes suivants
+// (durée / 30) sont tous libres. L'API refait ce contrôle à la réservation.
 function marquerReservables(creneaux, dureeMin) {
   const statuts = new Map(creneaux.map((c) => [c.debut, c.statut]));
   const maintenant = new Date();
@@ -224,9 +266,9 @@ function marquerReservables(creneaux, dureeMin) {
     let courant = c.debut;
     for (let i = 0; reservable && i < nombre; i += 1) {
       reservable = statuts.get(courant) === 'libre';
-      courant = avancer30Minutes(courant);
+      courant = avancerMinutes(courant, 30);
     }
-    return { debut: c.debut, reservable };
+    return { debut: c.debut, statut: c.statut, reservable };
   });
 }
 
@@ -241,124 +283,135 @@ async function vueReservation(garageId) {
 
   let garage;
   try {
-    const garages = await api(lienAvecParametres('/garages', { ville }));
+    const garages = await api(lien('/garages', { ville }));
     garage = garages.find((g) => g.id === Number(garageId));
   } catch (err) {
-    return vueCourante([el('p', { className: 'alerte' }, err.message), lienRetourRecherche()]);
+    return vueCourante([el('p', { className: 'alerte' }, err.message), lienRetour()]);
   }
   if (!garage) {
     return vueCourante([el('h1', {}, 'Garage introuvable'),
-      el('p', { className: 'sous-titre' }, "Ce garage n'est pas (ou plus) proposé."), lienRetourRecherche()]);
+      el('p', { className: 'petit', style: 'margin-top:8px' }, "Ce garage n'est pas (ou plus) proposé."), lienRetour()]);
   }
 
   const prestation = garage.prestations.find((p) => p.type === choisie) || garage.prestations[0];
-  const jours = Array.from({ length: JOURS_AFFICHES }, (_, i) => ajouterJours(date, i));
+  const jours = Array.from({ length: NB_JOURS }, (_, i) => ajouterJours(date, i));
 
   let creneaux;
   try {
     creneaux = await api(`/garages/${garage.id}/creneaux?date=${encodeURIComponent(date)}`);
   } catch (err) {
-    return vueCourante([el('h1', {}, garage.nom), el('p', { className: 'alerte' }, err.message), lienRetourRecherche()]);
+    return vueCourante([el('p', { className: 'alerte' }, err.message), lienRetour()]);
   }
   const selectionnables = marquerReservables(creneaux, prestation.duree_min);
   const creneauChoisi = selectionnables.find((c) => c.debut === debutPropose && c.reservable)?.debut || null;
 
-  const lienPour = (params) => lienAvecParametres(`#/garage/${garage.id}`, {
-    ville, date, prestation: prestation.type, debut: undefined, ...params,
+  const lienPour = (params) => lien(`#/garage/${garage.id}`, {
+    ville, date, prestation: prestation.type, ...params,
   });
-
-  const boutonsPrestation = garage.prestations.map((p) => el('a', {
-    className: 'prestation',
-    href: lienPour({ prestation: p.type }),
-    'aria-pressed': p.type === prestation.type ? 'true' : 'false',
-  },
-    el('span', { className: 'coche', 'aria-hidden': 'true' }, '✓'),
-    el('span', { className: 'nom' }, PRESTATIONS[p.type]),
-    el('span', { className: 'petit' }, libelleDuree(p.duree_min)),
-    el('span', { className: 'prix' }, formaterMAD(p.prix_mad))));
-
-  const boutonsJours = jours.map((iso) => el('a', {
-    className: 'jour',
-    href: lienPour({ date: iso }),
-    'aria-pressed': iso === date ? 'true' : 'false',
-  }, formaterJourCourt(iso)));
 
   const maintenant = new Date();
-  const boutonsCreneaux = selectionnables.map(({ debut, reservable }) => {
+  const cellulesCreneaux = selectionnables.map(({ debut, statut, reservable }) => {
     const passe = new Date(`${debut}:00`) <= maintenant;
-    const actif = debut === creneauChoisi;
-    return el('button', {
-      type: 'button',
-      className: 'creneau',
-      disabled: !reservable,
-      'aria-pressed': actif ? 'true' : 'false',
-      title: !reservable ? (passe ? 'Créneau passé' : 'Indisponible') : '',
-      onclick: () => { location.hash = lienPour({ debut }); },
-    }, heureDe(debut));
+    const choisi = debut === creneauChoisi;
+    if (choisi) {
+      return el('button', { type: 'button', className: 'creneau', 'aria-pressed': 'true', onclick: () => { location.hash = lienPour({ debut }); } },
+        `${heureDe(debut)} · Choisi`);
+    }
+    if (statut === 'reserve') return el('button', { type: 'button', className: 'creneau reserve', disabled: true }, `${heureDe(debut)} · Réservé`);
+    if (statut === 'bloque') return el('button', { type: 'button', className: 'creneau pause', disabled: true }, `${heureDe(debut)} · Pause`);
+    if (!reservable) {
+      return el('button', { type: 'button', className: 'creneau indisponible', disabled: true, title: passe ? 'Créneau passé' : 'Pas assez de temps libre' }, heureDe(debut));
+    }
+    return el('button', { type: 'button', className: 'creneau', 'aria-pressed': 'false', onclick: () => { location.hash = lienPour({ debut }); } }, heureDe(debut));
   });
 
-  const aucunCreneau = creneaux.length === 0;
-  const legende = el('div', { className: 'legende' },
-    el('span', { className: 'l-libre' }, 'Libre'),
-    el('span', { className: 'l-indispo' }, 'Indisponible'),
-    el('span', { className: 'l-choisi' }, 'Sélectionné'));
+  const blocPrestations = el('section', { className: 'carte bloc-prestations' },
+    el('h2', {}, 'Choisissez une prestation'),
+    ...garage.prestations.map((p) => {
+      const selection = p.type === prestation.type;
+      return el('a', {
+        className: `option-prestation${selection ? ' choisie' : ''}`,
+        href: lienPour({ prestation: p.type, debut: undefined }),
+        'aria-current': selection ? 'true' : undefined,
+      },
+        el('div', { className: 'ligne-option' },
+          el('span', { className: 'nom-option' }, PRESTATIONS[p.type]),
+          selection ? icone('cocheOption', 'coche-option') : el('span', { className: 'coche-option ronde' })),
+        el('div', { className: 'meta-option' }, icone('horloge'), `${p.duree_min} min  ·  ${formaterMAD(p.prix_mad)}`));
+    }));
 
-  const recap = recapitulatif({ garage, prestation, date, creneauChoisi });
+  const jourChoisi = date;
+  const titre = el('div', { className: 'titre-jour' }, icone('calendrier'), el('h1', {}, jourLong(jourChoisi)));
+
+  const barreJours = el('div', { className: 'jours' }, ...jours.map((iso) => el('a', {
+    className: 'jour',
+    href: lienPour({ date: iso, debut: undefined }),
+    'aria-pressed': iso === date ? 'true' : 'false',
+  },
+    el('span', { className: 'nom-jour' }, jourCourt(iso)),
+    el('span', { className: 'numero' }, dateDe(`${iso}T00:00`).slice(8, 10).replace(/^0/, '')))));
+
+  const legende = el('div', { className: 'legende-creneaux' },
+    el('span', {}, el('i', { style: 'border:1px solid #242d42;background:#07090f' }), 'Libre'),
+    el('span', {}, el('i', { style: 'background:#ff9f1c' }), 'Sélectionné'),
+    el('span', {}, el('i', { style: 'background:#242d42' }), 'Réservé'),
+    el('span', {}, el('i', { style: 'background:#3a1a22' }), 'Pause'));
+
+  const calendrier = el('section', { className: 'carte calendrier' },
+    el('div', { className: 'entete-calendrier' }, titre),
+    barreJours,
+    creneaux.length === 0
+      ? el('p', { className: 'vide' }, 'Aucun créneau ouvert ce jour-là. Essayez un autre jour.')
+      : el('div', { className: 'grille-creneaux' }, ...cellulesCreneaux),
+    legende);
+
+  const zoneAlerte = el('div', { id: 'erreur-rdv' });
+  const resume = barreResume({ garage, prestation, date, creneauChoisi, zone: zoneAlerte });
 
   vueCourante([
-    el('a', { className: 'lien-retour', href: lienAvecParametres('#/', { ville, prestation: prestation.type, date }) }, '‹ Retour aux résultats'),
-    el('div', { className: 'entete-garage' },
-      el('h1', {}, garage.nom),
-      el('span', { className: 'pastille' }, 'Validé')),
-    el('p', { className: 'infos-garage' }, `${garage.adresse}, ${garage.ville} · Horaires : ${garage.horaires}`),
-    el('div', { className: 'reservation' },
-      el('div', {},
-        el('section', { className: 'carte bloc' },
-          el('h2', {}, '1. Choisissez une prestation'),
-          el('div', { className: 'prestations' }, ...boutonsPrestation)),
-        el('section', { className: 'carte bloc' },
-          el('h2', {}, '2. Choisissez un créneau'),
-          el('div', { className: 'jours' }, ...boutonsJours),
-          el('div', { style: 'height:16px' }),
-          aucunCreneau
-            ? el('p', { className: 'vide' }, 'Aucun créneau ouvert ce jour-là. Essayez un autre jour.')
-            : el('div', { className: 'creneaux' }, ...boutonsCreneaux),
-          legende,
-          el('p', { className: 'note' }, `La ${PRESTATIONS[prestation.type].toLowerCase()} dure ${prestation.duree_min} min : ${Math.ceil(prestation.duree_min / 30)} créneaux de 30 minutes consécutifs sont réservés.`))),
-      recap),
+    el('nav', { className: 'etapes', 'aria-label': 'Étapes' },
+      el('div', { className: 'etape faite' }, el('span', { className: 'rond' }, icone('cocheTeal')), 'Prestation'),
+      el('div', { className: 'trait fait' }),
+      el('div', { className: 'etape courante' }, el('span', { className: 'rond' }, '2'), 'Créneau'),
+      el('div', { className: 'trait' }),
+      el('div', { className: 'etape attente' }, el('span', { className: 'rond' }, '3'), 'Confirmation')),
+    el('div', { className: 'principal' },
+      el('div', { className: 'colonne-gauche' },
+        el('section', { className: 'carte resume-garage' },
+          el('div', { className: 'photo-resume' },
+            el('img', { className: 'fond', src: PHOTOS[0], alt: '' }),
+            el('span', { className: 'pilule verifie', style: 'position:relative' }, icone('coche'), 'Vérifié')),
+          el('div', { className: 'texte-resume' },
+            el('h3', {}, garage.nom),
+            el('p', { className: 'petit' }, `${garage.adresse}, ${garage.ville} · ${garage.horaires}`))),
+        blocPrestations),
+      el('div', { className: 'colonne-droite' }, calendrier)),
+    el('div', { style: 'height:24px' }),
+    resume,
+    zoneAlerte,
+    lienRetour(),
   ]);
 }
 
-function recapitulatif({ garage, prestation, date, creneauChoisi }) {
-  const zoneErreur = el('div', { id: 'erreur-rdv' });
+function barreResume({ garage, prestation, date, creneauChoisi, zone }) {
+  const fin = creneauChoisi ? heureDe(avancerMinutes(creneauChoisi, prestation.duree_min)) : null;
   const bouton = el('button', {
     type: 'button',
-    className: 'bouton bouton-principal bouton-bloc',
+    className: 'bouton bouton-confirmer',
     disabled: !creneauChoisi,
-    onclick: () => confirmerRendezVous({ garage, prestation, creneau: creneauChoisi, zone: zoneErreur }),
-  }, 'Confirmer le rendez-vous');
+    onclick: () => confirmerRendezVous({ garage, prestation, creneau: creneauChoisi, zone }),
+  }, 'Confirmer le rendez-vous', icone('flecheClaire'));
 
-  const fin = creneauChoisi ? avancer30MinutesN(creneauChoisi, prestation.duree_min) : null;
-
-  return el('aside', { className: 'carte recap', 'aria-label': 'Récapitulatif' },
-    el('h2', {}, 'Récapitulatif'),
-    el('dl', {},
-      el('div', { className: 'ligne' }, el('dt', {}, 'Garage'), el('dd', {}, garage.nom)),
-      el('div', { className: 'ligne' }, el('dt', {}, 'Prestation'), el('dd', {}, `${PRESTATIONS[prestation.type]} · ${libelleDuree(prestation.duree_min)}`)),
-      el('div', { className: 'ligne' }, el('dt', {}, 'Date'), el('dd', {}, formaterDateLongue(date))),
-      el('div', { className: 'ligne' }, el('dt', {}, 'Heure'),
-        el('dd', {}, creneauChoisi ? `${heureDe(creneauChoisi)} – ${fin}` : 'Choisissez un créneau'))),
-    el('div', { className: 'total' }, el('span', {}, 'Total à payer sur place'), el('span', { className: 'prix' }, formaterMAD(prestation.prix_mad))),
-    zoneErreur,
-    bouton,
-    el('p', { className: 'note' }, "Annulation gratuite jusqu'à 2 h avant le rendez-vous."));
-}
-
-// Heure de fin = début + durée de la prestation.
-function avancer30MinutesN(creneau, dureeMin) {
-  const d = new Date(`${creneau}:00`);
-  d.setMinutes(d.getMinutes() + dureeMin);
-  return heureDe(formaterCreneau(d));
+  return el('section', { className: 'carte barre-resume' },
+    el('div', { className: 'resume-texte' },
+      el('div', { className: 'pastille-icone' }, icone('calendrierSombre')),
+      el('div', {},
+        el('p', { className: 'titre' },
+          creneauChoisi
+            ? `${PRESTATIONS[prestation.type]} · ${dateLongue(dateDe(creneauChoisi))} · ${heureDe(creneauChoisi)} – ${fin}`
+            : `${PRESTATIONS[prestation.type]} · ${dateLongue(date)} · choisissez un créneau`),
+        el('p', { className: 'sous' }, `Total ${formaterMAD(prestation.prix_mad).replace(' MAD', '')} MAD · Paiement sur place`))),
+    bouton);
 }
 
 async function confirmerRendezVous({ garage, prestation, creneau, zone }) {
@@ -373,26 +426,22 @@ async function confirmerRendezVous({ garage, prestation, creneau, zone }) {
     if (err.statut === 401) return zone.append(demandeConnexion({ garage, prestation, creneau, zone }));
     if (err.statut === 409 && Array.isArray(err.corps.suggestions) && err.corps.suggestions.length > 0) {
       zone.append(el('p', { className: 'alerte' }, err.message));
-      zone.append(el('div', { className: 'suggestions' },
+      zone.append(el('div', { className: 'bloc-suggestions' },
         ...err.corps.suggestions.map((s) => el('a', {
-          className: 'bouton bouton-bloc',
-          href: lienAvecParametres(`#/garage/${garage.id}`, {
-            prestation: prestation.type, date: dateDe(s), debut: s,
-          }),
-          style: 'text-align:center;text-decoration:none;display:block',
-        }, `${formaterJourCourt(dateDe(s))} à ${heureDe(s)}`))));
-      return;
+          href: lien(`#/garage/${garage.id}`, { prestation: prestation.type, date: dateDe(s), debut: s }),
+        }, `${dateLongue(dateDe(s))} à ${heureDe(s)}`))));
+      return undefined;
     }
-    zone.append(el('p', { className: 'alerte' }, err.message));
+    return zone.append(el('p', { className: 'alerte' }, err.message));
   }
 }
 
 function demandeConnexion({ garage, prestation, creneau, zone }) {
   return el('div', { className: 'connexion-requise' },
-    el('p', { style: 'margin:0 0 10px' }, 'Connectez-vous pour réserver ce créneau.'),
+    el('p', {}, 'Connectez-vous pour réserver ce créneau.'),
     el('button', {
       type: 'button',
-      className: 'bouton bouton-principal bouton-bloc',
+      className: 'bouton bouton-bloc',
       onclick: async () => {
         try {
           await api('/dev/connexion', { methode: 'POST' });
@@ -410,20 +459,19 @@ function vueConfirmation({ garage, prestation, rdv }) {
     el('section', { className: 'confirmation' },
       el('div', { className: 'coche-grand', 'aria-hidden': 'true' }, '✓'),
       el('h1', {}, 'Demande de rendez-vous enregistrée'),
-      el('p', { className: 'sous-titre' }, 'Le garage doit maintenant confirmer votre rendez-vous.'),
-      el('div', { className: 'carte recap' },
-        el('dl', {},
-          el('div', { className: 'ligne' }, el('dt', {}, 'Garage'), el('dd', {}, garage.nom)),
-          el('div', { className: 'ligne' }, el('dt', {}, 'Prestation'), el('dd', {}, `${PRESTATIONS[prestation.type]} · ${libelleDuree(prestation.duree_min)}`)),
-          el('div', { className: 'ligne' }, el('dt', {}, 'Date'), el('dd', {}, formaterDateLongue(dateDe(rdv.debut)))),
-          el('div', { className: 'ligne' }, el('dt', {}, 'Heure'), el('dd', {}, heureDe(rdv.debut))),
-          el('div', { className: 'ligne' }, el('dt', {}, 'Statut'), el('dd', {}, 'En attente de confirmation'))),
-        el('p', { className: 'note' }, `Numéro de rendez-vous : ${rdv.id}`)),
+      el('p', { className: 'petit' }, 'Le garage doit maintenant confirmer votre rendez-vous.'),
+      el('div', { className: 'carte recap-confirmation' },
+        el('div', { className: 'ligne-recap' }, el('span', {}, 'Garage'), el('span', {}, garage.nom)),
+        el('div', { className: 'ligne-recap' }, el('span', {}, 'Prestation'), el('span', {}, `${PRESTATIONS[prestation.type]} · ${prestation.duree_min} min`)),
+        el('div', { className: 'ligne-recap' }, el('span', {}, 'Date'), el('span', {}, dateLongue(dateDe(rdv.debut)))),
+        el('div', { className: 'ligne-recap' }, el('span', {}, 'Heure'), el('span', {}, heureDe(rdv.debut))),
+        el('div', { className: 'ligne-recap' }, el('span', {}, 'Statut'), el('span', {}, 'En attente de confirmation')),
+        el('p', { className: 'petit discret' }, `Numéro de rendez-vous : ${rdv.id}`)),
       el('a', { className: 'lien-retour', href: '#/' }, '‹ Retour à la recherche')),
   ]);
 }
 
-function lienRetourRecherche() {
+function lienRetour() {
   return el('a', { className: 'lien-retour', href: '#/' }, '‹ Retour à la recherche');
 }
 
