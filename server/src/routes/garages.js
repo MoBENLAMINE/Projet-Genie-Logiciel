@@ -87,7 +87,7 @@ function regrouperParGarage(lignes) {
         prestations: [],
       });
     }
-    garages.get(l.id).prestations.push({ type: l.type, duree_min: l.duree_min, prix_mad: l.prix_mad });
+    garages.get(l.id).prestations.push({ id: l.prestation_id, type: l.type, duree_min: l.duree_min, prix_mad: l.prix_mad });
   }
   return [...garages.values()];
 }
@@ -106,7 +106,7 @@ router.get('/', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT g.id, g.nom, g.adresse, g.ville, g.horaires, g.telephone,
-              p.type, p.duree_min, p.prix_mad
+              p.id AS prestation_id, p.type, p.duree_min, p.prix_mad
          FROM garage g
          JOIN prestation p ON p.garage_id = g.id
         WHERE g.statut = 'valide'
@@ -140,7 +140,7 @@ router.get('/comparer', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT g.id, g.nom, g.adresse, g.ville, g.horaires, g.telephone,
-              p.type, p.duree_min, p.prix_mad
+              p.id AS prestation_id, p.type, p.duree_min, p.prix_mad
          FROM garage g
          JOIN prestation p ON p.garage_id = g.id
         WHERE g.statut = 'valide' AND g.id = ANY($1::int[]) AND p.type = $2`,
@@ -163,6 +163,38 @@ router.get('/comparer', async (req, res, next) => {
       });
     }
     return res.status(200).json(resultat);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// GET /garages/:id/creneaux?date=AAAA-MM-JJ : créneaux d'un jour pour un garage validé (écran de réservation).
+// Route publique : seuls le début et le statut sont renvoyés (« libre », « reserve », « bloque »), jamais le client.
+router.get('/:id/creneaux', async (req, res, next) => {
+  const id = Number(req.params.id);
+  const date = typeof req.query.date === 'string' ? req.query.date : '';
+  if (!/^[1-9]\d*$/.test(req.params.id)) {
+    return res.status(400).json({ erreur: 'Identifiant de garage invalide.' });
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+    return res.status(400).json({ erreur: 'La date doit être au format AAAA-MM-JJ.' });
+  }
+  try {
+    const { rows: garage } = await pool.query(
+      "SELECT id FROM garage WHERE id = $1 AND statut = 'valide'",
+      [id]
+    );
+    if (garage.length === 0) {
+      return res.status(404).json({ erreur: 'Garage introuvable.' });
+    }
+    const { rows } = await pool.query(
+      `SELECT to_char(debut, 'YYYY-MM-DD"T"HH24:MI') AS debut, statut
+         FROM creneau
+        WHERE garage_id = $1 AND debut >= $2::date AND debut < $2::date + interval '1 day'
+        ORDER BY debut`,
+      [id, date]
+    );
+    return res.status(200).json(rows);
   } catch (err) {
     return next(err);
   }

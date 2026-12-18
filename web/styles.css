@@ -1,0 +1,157 @@
+:root {
+  --bleu: #1d4ed8;
+  --bleu-fonce: #1e3a8a;
+  --bleu-clair: #dbeafe;
+  --orange: #f97316;
+  --vert: #15803d;
+  --vert-clair: #dcfce7;
+  --rouge: #b91c1c;
+  --rouge-clair: #fee2e2;
+  --texte: #0f172a;
+  --texte-doux: #475569;
+  --texte-discret: #94a3b8;
+  --fond: #f1f5f9;
+  --carte: #ffffff;
+  --bordure: #e2e8f0;
+  --ombre: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.05);
+  --rayon: 14px;
+}
+
+* { box-sizing: border-box; }
+
+a { color: inherit; text-decoration: none; }
+main:focus { outline: none; }
+
+body {
+  margin: 0;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--texte);
+  background: var(--fond);
+  line-height: 1.45;
+}
+
+.conteneur { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+/* En-tête */
+.entete { background: var(--carte); border-bottom: 1px solid var(--bordure); position: sticky; top: 0; z-index: 10; }
+.entete-ligne { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+.marque { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--bleu-fonce); font-weight: 800; font-size: 20px; }
+.logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--orange); color: #fff; font-weight: 800; }
+.accent { color: var(--orange); }
+.ville-active { font-size: 14px; color: var(--texte-doux); background: var(--fond); padding: 6px 12px; border-radius: 999px; }
+
+/* Titres et cartes */
+h1 { font-size: 30px; margin: 28px 0 4px; letter-spacing: -0.02em; }
+h2 { font-size: 17px; margin: 0 0 14px; }
+.sous-titre { color: var(--texte-doux); margin: 0 0 20px; }
+.carte { background: var(--carte); border: 1px solid var(--bordure); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 20px; }
+.lien-retour { display: inline-block; margin-top: 24px; color: var(--bleu); font-weight: 600; font-size: 14px; }
+.lien-retour:hover { text-decoration: underline; }
+
+/* Formulaire de recherche */
+.recherche { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0; padding: 0; overflow: hidden; }
+.champ { display: flex; flex-direction: column; padding: 14px 18px; border-right: 1px solid var(--bordure); min-width: 0; }
+.champ:last-of-type { border-right: 0; }
+.champ label { font-size: 12px; color: var(--texte-discret); font-weight: 600; margin-bottom: 2px; }
+.champ input, .champ select {
+  border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--texte); padding: 2px 0; outline: none; width: 100%;
+}
+.champ input:focus-visible, .champ select:focus-visible { box-shadow: 0 0 0 2px var(--bleu-clair); border-radius: 6px; }
+
+/* Boutons */
+.bouton {
+  font: inherit; font-weight: 700; border-radius: 10px; border: 1.5px solid var(--bordure); background: var(--carte);
+  color: var(--texte); padding: 12px 16px; cursor: pointer; transition: background 0.15s, border-color 0.15s;
+}
+.bouton:hover { border-color: var(--bleu); }
+.bouton:focus-visible { outline: 3px solid var(--bleu-clair); outline-offset: 2px; }
+.bouton:disabled { opacity: 0.45; cursor: not-allowed; }
+.bouton-principal { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.bouton-principal:hover { background: var(--bleu-fonce); border-color: var(--bleu-fonce); }
+.bouton-bloc { display: block; width: 100%; }
+.recherche .bouton { margin: 10px; align-self: center; white-space: nowrap; }
+
+/* Résultats */
+.entete-resultats { display: flex; justify-content: space-between; align-items: baseline; margin: 28px 0 14px; }
+.entete-resultats p { margin: 0; color: var(--texte-doux); font-size: 14px; }
+.grille-garages { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+.garage { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.garage-bandeau { height: 120px; background: linear-gradient(135deg, var(--bleu-clair), #eff6ff); display: flex; align-items: center; justify-content: center; position: relative; }
+.initiale { width: 64px; height: 64px; border-radius: 18px; background: var(--bleu-fonce); color: #fff; display: grid; place-items: center; font-size: 26px; font-weight: 800; }
+.badge { position: absolute; top: 12px; left: 12px; background: var(--vert-clair); color: var(--vert); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.garage-corps { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.garage-nom { font-size: 18px; font-weight: 800; margin: 0; }
+.garage-adresse, .garage-horaires { margin: 0; color: var(--texte-doux); font-size: 14px; }
+.ligne-prestation { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--bordure); margin-top: auto; padding-top: 14px; }
+.ligne-prestation .libelle { color: var(--texte-doux); font-size: 14px; }
+.prix { font-size: 20px; font-weight: 800; }
+.garage-corps .bouton { margin-top: 12px; }
+
+/* Réservation */
+.reservation { display: grid; grid-template-columns: 1fr 340px; gap: 22px; align-items: start; }
+.entete-garage { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.entete-garage h1 { margin: 0; font-size: 28px; }
+.pastille { font-size: 12px; font-weight: 700; color: var(--vert); background: var(--vert-clair); padding: 4px 10px; border-radius: 999px; }
+.infos-garage { color: var(--texte-doux); margin: 6px 0 22px; font-size: 14px; }
+.bloc { margin-bottom: 18px; }
+.prestations { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.prestation { text-align: left; font: inherit; color: var(--texte); background: var(--carte); border: 1.5px solid var(--bordure); border-radius: 12px; padding: 14px; cursor: pointer; position: relative; }
+.prestation:hover { border-color: var(--bleu); }
+.prestation[aria-pressed="true"] { border-color: var(--bleu); background: #f8fbff; color: var(--bleu-fonce); }
+.prestation .nom { font-weight: 800; display: block; }
+.prestation .petit { font-size: 13px; color: var(--texte-doux); display: block; margin: 2px 0 10px; }
+.prestation .prix { font-size: 17px; }
+.prestation .coche { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; background: var(--bleu); color: #fff; font-size: 12px; display: none; place-items: center; }
+.prestation[aria-pressed="true"] .coche { display: grid; }
+.jours { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.jour { font: inherit; font-size: 14px; font-weight: 700; text-transform: capitalize; border: 1.5px solid var(--bordure); background: var(--carte); border-radius: 10px; padding: 10px 6px; cursor: pointer; color: var(--texte); }
+.jour:hover { border-color: var(--bleu); }
+.jour[aria-pressed="true"] { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.creneaux { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.creneau { font: inherit; font-weight: 700; font-size: 15px; border: 1.5px solid var(--bleu); color: var(--bleu); background: var(--carte); border-radius: 10px; padding: 11px 6px; cursor: pointer; }
+.creneau:hover:not(:disabled) { background: #eff6ff; }
+.creneau[aria-pressed="true"] { background: var(--bleu); color: #fff; }
+.creneau:disabled { border-color: var(--bordure); color: var(--texte-discret); background: #f8fafc; text-decoration: line-through; cursor: not-allowed; }
+.legende { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--texte-doux); margin-top: 14px; }
+.legende span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; border: 1.5px solid var(--bleu); }
+.legende .l-indispo::before { border-color: var(--bordure); background: #f8fafc; }
+.legende .l-choisi::before { background: var(--bleu); border-color: var(--bleu); }
+.note { font-size: 13px; color: var(--texte-discret); margin-top: 12px; }
+.vide { color: var(--texte-doux); font-size: 14px; margin: 0; }
+
+/* Récapitulatif */
+.recap { position: sticky; top: 90px; }
+.recap dl { margin: 0; }
+.recap .ligne { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 14px; border-bottom: 1px solid var(--bordure); }
+.recap .ligne:last-of-type { border-bottom: 0; }
+.recap dt { color: var(--texte-doux); }
+.recap dd { margin: 0; font-weight: 700; text-align: right; }
+.total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--bordure); margin: 12px 0 16px; padding-top: 16px; font-weight: 700; }
+.total .prix { font-size: 22px; }
+.recap .note { text-align: center; }
+.suggestions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.alerte { background: var(--rouge-clair); color: var(--rouge); border-radius: 10px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; }
+.connexion-requise { background: #fff7ed; color: #9a3412; border-radius: 10px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; }
+
+/* Confirmation */
+.confirmation { text-align: center; max-width: 520px; margin: 40px auto 0; }
+.coche-grand { width: 60px; height: 60px; border-radius: 50%; background: var(--vert-clair); color: var(--vert); display: grid; place-items: center; font-size: 30px; font-weight: 800; margin: 0 auto 14px; }
+.confirmation .recap { position: static; text-align: left; margin-top: 18px; }
+
+/* Notification */
+.notification { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--texte); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 14px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25); max-width: calc(100% - 32px); z-index: 20; }
+.notification.erreur { background: var(--rouge); }
+.chargement { color: var(--texte-doux); padding: 40px 0; }
+
+@media (max-width: 880px) {
+  .reservation { grid-template-columns: 1fr; }
+  .recap { position: static; }
+  .recherche { grid-template-columns: 1fr 1fr; }
+  .champ { border-bottom: 1px solid var(--bordure); }
+  .recherche .bouton { grid-column: 1 / -1; margin: 10px 16px 14px; }
+}
+@media (max-width: 560px) {
+  .recherche { grid-template-columns: 1fr; }
+  .champ { border-right: 0; }
+  h1 { font-size: 24px; }
+}

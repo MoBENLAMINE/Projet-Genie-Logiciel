@@ -27,3 +27,16 @@ psql -d garage_rabat -f db/schema_garage.sql
 ## Note sur l'usage de l'IA
 
 Usage de l'IA autorisé par Mme RETBI.
+
+## Site web (démo locale)
+
+Le dossier `web/` contient le site Garabat (recherche de garages et prise de rendez-vous, d'après les maquettes Figma).
+Pour le voir fonctionner sur un poste de développement, avec une base PostgreSQL et les variables `DATABASE_URL` et `JWT_SECRET` :
+
+```bash
+cd server
+node src/server.js                  # API sur le port 3000
+node src/demo/serveur_demo.js       # site sur http://localhost:8080
+```
+
+Le serveur de démonstration crée un compte client sans mot de passe : il ne doit pas être exposé sur Internet.
