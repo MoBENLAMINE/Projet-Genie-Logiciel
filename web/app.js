@@ -20,8 +20,8 @@ const ICONES = {
   horloge: 'assets/de61cb6c9941e01a.svg',
   calendrierSombre: 'assets/081aea20c28563a8.svg',
 };
-// Positions des pastilles de prix sur la carte (coordonnées de la maquette, dans un cadre de 440 × 852).
-const POSITIONS_PASTILLES = [[59, 119], [249, 249], [329, 539], [149, 599], [39, 329]];
+// Centre de Rabat, et point de repli quand l'adresse d'un garage ne se géolocalise pas.
+const CENTRE_RABAT = [34.0209, -6.8416];
 const NB_JOURS = 6;
 const DEFAULT_VILLE = 'Rabat';
 
@@ -227,30 +227,61 @@ function carteGarage(garage, { ville, prestation, date, photo }) {
         el('a', { className: 'bouton-reserver', href: reservation }, 'Réserver', icone('fleche')))));
 }
 
-// Carte décorative : tracé des rues de la maquette et pastilles de prix des premiers garages.
+// Carte réelle (Leaflet) dans le style sombre de la maquette. Les adresses sont géolocalisées une fois
+// (Nominatim, résultat mis en cache dans le navigateur) ; sans résultat, le garage est placé près du centre.
+const CLE_GEO = 'garabat-geo-v1';
+let fileGeo = Promise.resolve();
+
+function geolocaliser(adresse, ville) {
+  const requete = `${adresse}, ${ville}, Maroc`;
+  const tampon = JSON.parse(localStorage.getItem(CLE_GEO) || '{}');
+  if (requete in tampon) return Promise.resolve(tampon[requete]);
+  // Une seule requête à la fois, espacée d'une seconde (règle d'usage de Nominatim).
+  const suivant = fileGeo.then(() => new Promise((ok) => setTimeout(ok, 1100)))
+    .then(() => fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(requete)}`,
+      { headers: { 'Accept-Language': 'fr' } }))
+    .then((r) => r.json())
+    .then((resultats) => {
+      const point = resultats[0] ? [Number(resultats[0].lat), Number(resultats[0].lon)] : null;
+      const cache = JSON.parse(localStorage.getItem(CLE_GEO) || '{}');
+      cache[requete] = point;
+      localStorage.setItem(CLE_GEO, JSON.stringify(cache));
+      return point;
+    })
+    .catch(() => null);
+  fileGeo = suivant;
+  return suivant;
+}
+
+function pointDeRepli(id) {
+  return [CENTRE_RABAT[0] + (((id * 37) % 100) - 50) * 0.002, CENTRE_RABAT[1] + (((id * 53) % 100) - 50) * 0.002];
+}
+
 function carteCarte(garages, { ville, prestation, date }) {
-  const rues = [
-    ['h', 189, 12, 440], ['h', 429, 16, 440], ['h', 659, 10, 440], ['h', 319, 6, 440],
-    ['v', 129, 12, 852], ['v', 299, 16, 852],
-  ];
-  const elements = rues.map(([sens, pos, epaisseur, longueur]) => el('div', {
-    className: 'rue',
-    style: sens === 'h'
-      ? `left:-1px;top:${pos}px;width:440px;height:${epaisseur}px`
-      : `top:-1px;left:${pos}px;height:852px;width:${epaisseur}px`,
-  }));
-  elements.push(el('div', { className: 'parc', style: 'left:19px;top:479px;width:110px;height:80px' }));
-  elements.push(el('div', { className: 'itineraire' }));
-  elements.push(el('div', { className: 'point-moi', 'aria-hidden': 'true' }));
-  garages.slice(0, POSITIONS_PASTILLES.length).forEach((g, i) => {
-    const [x, y] = POSITIONS_PASTILLES[i];
-    elements.push(el('a', {
-      className: 'pastille-prix',
-      href: lien(`#/garage/${g.id}`, { ville, prestation, date }),
-      style: `left:${x}px;top:${y}px`,
-    }, `${Number(g.prestations[0].prix_mad).toLocaleString('fr-FR')} MAD`));
-  });
-  return el('aside', { className: 'carte carte-plan', 'aria-label': 'Carte des garages' }, ...elements);
+  const conteneur = el('div', { id: 'carte', className: 'carte carte-plan', 'aria-label': 'Carte des garages' });
+  if (typeof L === 'undefined') {
+    conteneur.append(el('p', { className: 'vide', style: 'padding:24px' }, 'Carte indisponible.'));
+    return conteneur;
+  }
+  // Le conteneur doit être dans la page avant que Leaflet ne le dessine.
+  setTimeout(() => {
+    const carte = L.map(conteneur, { zoomControl: true }).setView(CENTRE_RABAT, 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    }).addTo(carte);
+    // Les marqueurs apparaissent tout de suite, à leur position de repli, puis se déplacent à l'adresse trouvée.
+    garages.forEach((g) => {
+      const prix = Number(g.prestations[0].prix_mad).toLocaleString('fr-FR');
+      const marqueur = L.marker(pointDeRepli(g.id), {
+        icon: L.divIcon({ className: 'marqueur-prix', html: `<span>${prix} MAD</span>`, iconSize: null }),
+        title: g.nom,
+      }).addTo(carte);
+      marqueur.on('click', () => { location.hash = lien(`#/garage/${g.id}`, { ville, prestation, date }); });
+      geolocaliser(g.adresse, g.ville).then((position) => { if (position) marqueur.setLatLng(position); });
+    });
+  }, 0);
+  return conteneur;
 }
 
 // ---------- Prise de rendez-vous (écran 04) ----------

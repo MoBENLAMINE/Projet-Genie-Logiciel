@@ -157,7 +157,14 @@ p { margin: 0; }
 .bouton-reserver img { width: 14px; height: 14px; }
 
 /* Carte stylisée (écran 03, colonne de droite) */
-.carte-plan { width: 440px; height: 852px; position: relative; overflow: hidden; flex-shrink: 0; }
+.carte-plan { width: 440px; height: 852px; position: sticky; top: 100px; overflow: hidden; flex-shrink: 0; padding: 0; }
+.marqueur-prix { background: none; border: 0; }
+.marqueur-prix span { display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; background: #07090f; color: #ffb547; border: 1px solid #ff9f1c; border-radius: 999px; padding: 7px 12px; font: 500 12px/16px Inter, system-ui, sans-serif; letter-spacing: 0.24px; box-shadow: 0 6px 18px -6px #000; }
+.marqueur-prix span:hover { background: #ff9f1c; color: #0b0f19; }
+.leaflet-container { background: #161d2f; font-family: Inter, system-ui, sans-serif; }
+.leaflet-control-attribution { background: #07090fcc !important; color: #98a2b3 !important; font-size: 10px; }
+.leaflet-control-attribution a { color: #98a2b3 !important; }
+.leaflet-bar a { background: #161d2f; color: #f5f7fb; border-color: #242d42; }
 .rue { position: absolute; background: var(--ink-700); }
 .parc { position: absolute; background: var(--teal-900); border-radius: 14px; }
 .itineraire { position: absolute; height: 4px; width: 300px; background: var(--ambre-400); transform-origin: left center; transform: rotate(30deg); left: 87px; top: 399px; }
