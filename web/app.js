@@ -266,7 +266,8 @@ function carteCarte(garages, { ville, prestation, date }) {
   // Le conteneur doit être dans la page avant que Leaflet ne le dessine.
   setTimeout(() => {
     const carte = L.map(conteneur, { zoomControl: true }).setView(CENTRE_RABAT, 13);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    const cleCarto = (window.GARABAT_CONFIG && window.GARABAT_CONFIG.cartoKey) || '';
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png${cleCarto ? `?key=${encodeURIComponent(cleCarto)}` : ''}`, {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap &copy; CARTO',
     }).addTo(carte);

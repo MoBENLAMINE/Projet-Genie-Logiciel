@@ -1,7 +1,7 @@
 // Serveur de démonstration locale : sert le site (dossier web/) et relaie l'API sur un même port,
 // pour que le navigateur n'ait qu'une seule adresse à ouvrir.
 // Lancer depuis server/ : DATABASE_URL=... JWT_SECRET=... node src/demo/serveur_demo.js
-// Variables facultatives : DEMO_PORT (8080), API_URL (http://127.0.0.1:3000).
+// Variables facultatives : DEMO_PORT (8080), API_URL (http://127.0.0.1:3000), CARTO_API_KEY (fonds de carte).
 // ATTENTION : la route /dev/connexion crée un compte client de démonstration sans mot de passe.
 // Ce serveur est réservé au poste de développement, il ne doit jamais être exposé sur Internet.
 'use strict';
@@ -95,6 +95,12 @@ http.createServer((req, res) => {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ erreur: 'Connexion de démonstration impossible.' }));
     });
+    return;
+  }
+  if (chemin === '/config.js') {
+    // Clé de tuiles CARTO, lue depuis CARTO_API_KEY (jamais écrite dans le dépôt).
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+    res.end(`window.GARABAT_CONFIG = ${JSON.stringify({ cartoKey: process.env.CARTO_API_KEY || '' })};`);
     return;
   }
   if (ROUTES_API.some((r) => chemin === r || chemin.startsWith(`${r}/`))) {
