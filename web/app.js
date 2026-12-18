@@ -513,7 +513,10 @@ function lienRetour() {
 function naviguer() {
   const chemin = location.hash.split('?')[0];
   const garage = /^#\/garage\/(\d+)$/.exec(chemin);
-  if (garage) vueReservation(garage[1]);
+  const espace = /^#\/garagiste\/(profil|prestations|planning)$/.exec(chemin);
+  marquerNavigation(espace ? 'garagiste' : 'recherche');
+  if (espace) vueEspaceGarage(espace[1]);
+  else if (garage) vueReservation(garage[1]);
   else vueRecherche();
 }
 
