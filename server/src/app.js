@@ -1,6 +1,7 @@
 // Application Express : routes de la partie garagiste.
 'use strict';
 
+const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const { router: garagesRouter } = require('./routes/garages');
@@ -11,6 +12,8 @@ const rendezVousRouter = require('./routes/rendezvous');
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
+// Pages statiques de l'interface (T11.5, T15.3) : mes-rendez-vous.html, planning-garage.html.
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.use('/garages', garagesRouter);
 app.use('/prestations', prestationsRouter);

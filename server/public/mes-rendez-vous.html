@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes rendez-vous</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #222; }
+    h1 { font-size: 1.5rem; }
+    table { border-collapse: collapse; width: 100%; max-width: 760px; }
+    th, td { border-bottom: 1px solid #ddd; padding: 0.5rem; text-align: left; }
+    button { padding: 0.3rem 0.8rem; }
+    .message { margin: 1rem 0; min-height: 1.2rem; }
+    .erreur { color: #b00020; }
+    .succes { color: #1b5e20; }
+  </style>
+</head>
+<body>
+  <h1>Mes rendez-vous</h1>
+  <p class="message" id="message" role="status" aria-live="polite"></p>
+  <table>
+    <thead>
+      <tr><th>Date et heure</th><th>Garage</th><th>Prestation</th><th>État</th><th></th></tr>
+    </thead>
+    <tbody id="liste"></tbody>
+  </table>
+  <p id="vide" hidden>Vous n'avez aucun rendez-vous.</p>
+
+  <script>
+    'use strict';
+
+    const ETATS = {
+      a_confirmer: 'À confirmer',
+      confirme: 'Confirmé',
+      annule: 'Annulé',
+      termine: 'Terminé',
+    };
+    const ETATS_ANNULABLES = ['a_confirmer', 'confirme'];
+
+    const liste = document.getElementById('liste');
+    const message = document.getElementById('message');
+    const vide = document.getElementById('vide');
+
+    function afficherMessage(texte, genre) {
+      message.textContent = texte;
+      message.className = 'message ' + (genre || '');
+    }
+
+    // Affiche la date au format « AAAA-MM-JJ à HH:MM ».
+    function formaterDate(debut) {
+      return debut.replace('T', ' à ');
+    }
+
+    function creerLigne(rdv) {
+      const tr = document.createElement('tr');
+      const cellules = [formaterDate(rdv.debut), rdv.garage, rdv.prestation, ETATS[rdv.etat] || rdv.etat];
+      for (const texte of cellules) {
+        const td = document.createElement('td');
+        td.textContent = texte;
+        tr.appendChild(td);
+      }
+      const action = document.createElement('td');
+      if (ETATS_ANNULABLES.includes(rdv.etat)) {
+        const bouton = document.createElement('button');
+        bouton.type = 'button';
+        bouton.textContent = 'Annuler';
+        bouton.addEventListener('click', () => annuler(rdv, bouton));
+        action.appendChild(bouton);
+      }
+      tr.appendChild(action);
+      return tr;
+    }
+
+    async function charger() {
+      const r = await fetch('/rendez-vous/moi', { credentials: 'same-origin' });
+      if (r.status === 401) {
+        afficherMessage('Connectez-vous pour voir vos rendez-vous.', 'erreur');
+        return;
+      }
+      if (!r.ok) {
+        afficherMessage('Impossible de charger vos rendez-vous.', 'erreur');
+        return;
+      }
+      const rdvs = await r.json();
+      liste.replaceChildren(...rdvs.map(creerLigne));
+      vide.hidden = rdvs.length > 0;
+    }
+
+    // T11.5 : annulation après confirmation. Le serveur reste seul juge (règle des 2 heures, propriétaire).
+    async function annuler(rdv, bouton) {
+      if (!window.confirm('Annuler ce rendez-vous chez ' + rdv.garage + ' ?')) return;
+      bouton.disabled = true;
+      const r = await fetch('/rendez-vous/' + rdv.id + '/annuler', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+      });
+      const corps = await r.json().catch(() => ({}));
+      if (r.ok) {
+        afficherMessage('Rendez-vous annulé.', 'succes');
+        await charger();
+      } else {
+        bouton.disabled = false;
+        afficherMessage(corps.erreur || 'Annulation impossible.', 'erreur');
+      }
+    }
+
+    charger().catch(() => afficherMessage('Impossible de charger vos rendez-vous.', 'erreur'));
+  </script>
+</body>
+</html>
