@@ -8,7 +8,10 @@ const prestationsRouter = require('./routes/prestations');
 const creneauxRouter = require('./routes/creneaux');
 const rendezVousRouter = require('./routes/rendezvous');
 
+const { configurerSecurite } = require('./securite');
+
 const app = express();
+configurerSecurite(app);
 app.use(express.json());
 app.use(cookieParser());
 
