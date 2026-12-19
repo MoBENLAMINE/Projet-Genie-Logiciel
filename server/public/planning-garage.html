@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planning du garage</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #222; }
+    h1 { font-size: 1.5rem; }
+    table { border-collapse: collapse; width: 100%; max-width: 760px; }
+    th, td { border-bottom: 1px solid #ddd; padding: 0.5rem; text-align: left; }
+    button { padding: 0.3rem 0.8rem; margin-right: 0.4rem; }
+    .message { margin: 1rem 0; min-height: 1.2rem; }
+    .erreur { color: #b00020; }
+    .succes { color: #1b5e20; }
+  </style>
+</head>
+<body>
+  <h1>Planning du garage</h1>
+  <label>Date : <input type="date" id="date"></label>
+  <p class="message" id="message" role="status" aria-live="polite"></p>
+  <table>
+    <thead>
+      <tr><th>Heure</th><th>Statut du créneau</th><th>Rendez-vous</th></tr>
+    </thead>
+    <tbody id="liste"></tbody>
+  </table>
+  <p id="vide" hidden>Aucun rendez-vous réservé ce jour-là.</p>
+
+  <script>
+    'use strict';
+
+    const liste = document.getElementById('liste');
+    const message = document.getElementById('message');
+    const vide = document.getElementById('vide');
+    const dateInput = document.getElementById('date');
+
+    function afficherMessage(texte, genre) {
+      message.textContent = texte;
+      message.className = 'message ' + (genre || '');
+    }
+
+    // Un rendez-vous peut occuper plusieurs créneaux : on n'affiche qu'une ligne par rendez-vous.
+    function lignesParRendezVous(creneaux) {
+      const vus = new Set();
+      return creneaux.filter((c) => {
+        if (c.rendez_vous_id === null) return false;
+        if (vus.has(c.rendez_vous_id)) return false;
+        vus.add(c.rendez_vous_id);
+        return true;
+      });
+    }
+
+    function creerLigne(c) {
+      const tr = document.createElement('tr');
+      const heure = document.createElement('td');
+      heure.textContent = c.debut.slice(11, 16);
+      const statut = document.createElement('td');
+      statut.textContent = c.statut;
+      const actions = document.createElement('td');
+      // T15.3 : boutons Confirmer et Annuler. Le serveur vérifie que le rendez-vous est au garage connecté.
+      const confirmer = document.createElement('button');
+      confirmer.type = 'button';
+      confirmer.textContent = 'Confirmer';
+      confirmer.addEventListener('click', () => changerEtat(c.rendez_vous_id, 'confirme', confirmer));
+      const annuler = document.createElement('button');
+      annuler.type = 'button';
+      annuler.textContent = 'Annuler';
+      annuler.addEventListener('click', () => changerEtat(c.rendez_vous_id, 'annule', annuler));
+      actions.append(confirmer, annuler);
+      tr.append(heure, statut, actions);
+      return tr;
+    }
+
+    async function charger() {
+      const date = dateInput.value;
+      if (!date) return;
+      const r = await fetch('/rendez-vous/planning?date=' + encodeURIComponent(date) + '&vue=jour', {
+        credentials: 'same-origin',
+      });
+      const corps = await r.json().catch(() => ([]));
+      if (!r.ok) {
+        afficherMessage(corps.erreur || 'Impossible de charger le planning.', 'erreur');
+        return;
+      }
+      const lignes = lignesParRendezVous(corps);
+      liste.replaceChildren(...lignes.map(creerLigne));
+      vide.hidden = lignes.length > 0;
+    }
+
+    async function changerEtat(rdvId, etat, bouton) {
+      const libelle = etat === 'annule' ? "Annuler ce rendez-vous ?" : 'Confirmer ce rendez-vous ?';
+      if (!window.confirm(libelle)) return;
+      bouton.disabled = true;
+      const r = await fetch('/rendez-vous/' + rdvId + '/statut', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ etat: etat }),
+      });
+      const corps = await r.json().catch(() => ({}));
+      if (r.ok) {
+        afficherMessage(etat === 'annule' ? 'Rendez-vous annulé.' : 'Rendez-vous confirmé.', 'succes');
+        await charger();
+      } else {
+        bouton.disabled = false;
+        afficherMessage(corps.erreur || 'Action impossible.', 'erreur');
+      }
+    }
+
+    dateInput.value = new Date().toISOString().slice(0, 10);
+    dateInput.addEventListener('change', () => charger());
+    charger().catch(() => afficherMessage('Impossible de charger le planning.', 'erreur'));
+  </script>
+</body>
+</html>
