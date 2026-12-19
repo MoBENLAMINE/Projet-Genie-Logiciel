@@ -9,6 +9,7 @@ const { garageDuCompte } = require('./garages');
 const {
   ErreurMetier, reserverCreneaux, libererCreneaux, delaiSuffisant,
 } = require('../services/reservation');
+const { notifierRendezVous } = require('../services/notifications');
 
 const router = express.Router();
 const FORMAT_DEBUT = /^\d{4}-\d{2}-\d{2}T\d{2}:(00|30)$/;
@@ -63,6 +64,8 @@ router.post('/', verifierJeton, exigerRole('client'), async (req, res, next) => 
       await reserverCreneaux(client, { rdvId: rows[0].id, garageId, dureeMin: pr[0].duree_min, debut });
       return rows[0];
     });
+    // T16.3 : envoi après le COMMIT. Une panne d'e-mail ne défait pas la réservation.
+    await notifierRendezVous('confirmation', rdv.id);
     return res.status(201).json({ id: rdv.id, debut, etat: rdv.etat });
   } catch (err) {
     return repondreErreur(res, next, err);
@@ -110,6 +113,8 @@ router.patch('/:id/annuler', verifierJeton, exigerRole('client'), async (req, re
       await client.query(`UPDATE rendez_vous SET etat = 'annule' WHERE id = $1`, [id]);
       await libererCreneaux(client, id);
     });
+    // T16.3 : envoi après le COMMIT, comme pour la confirmation.
+    await notifierRendezVous('annulation', id);
     return res.json({ id, etat: 'annule' });
   } catch (err) {
     return repondreErreur(res, next, err);
