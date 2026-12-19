@@ -43,8 +43,10 @@ async function notifierRendezVous(type, rdvId) {
       prestation: details.prestation,
       debut: details.debut,
     });
+    const debutEnvoi = Date.now();
     await envoyer({ a: details.email, sujet, texte });
-    journaliser('info', { type, rdvId, statut: 'envoye' });
+    // T16.4 : délai entre le lancement de l'envoi et la remise au transport SMTP.
+    journaliser('info', { type, rdvId, statut: 'envoye', duree_ms: mesurerDelai(debutEnvoi) });
     return true;
   } catch (err) {
     journaliser('erreur', { type, rdvId, statut: 'echec', erreur: err.message });
@@ -52,4 +54,9 @@ async function notifierRendezVous(type, rdvId) {
   }
 }
 
-module.exports = { notifierRendezVous, journaliser };
+// T16.4 : délai écoulé depuis `debutMs` (horloge Date.now()), en millisecondes entières.
+function mesurerDelai(debutMs, maintenantMs = Date.now()) {
+  return Math.max(0, Math.round(maintenantMs - debutMs));
+}
+
+module.exports = { notifierRendezVous, journaliser, mesurerDelai };
