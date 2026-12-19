@@ -6,7 +6,7 @@
   "main": "src/app.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test --test-concurrency=1 test/garage.test.js test/creneaux.test.js test/recherche.test.js test/seed_garages_test.test.js test/rendez_vous.test.js test/courriel.test.js"
+    "test": "node --test --test-concurrency=1 test/garage.test.js test/creneaux.test.js test/recherche.test.js test/seed_garages_test.test.js test/rendez_vous.test.js test/courriel.test.js test/securite.test.js"
   },
   "engines": {
     "node": ">=20"
@@ -14,9 +14,11 @@
   "license": "UNLICENSED",
   "dependencies": {
     "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
     "express": "^4.22.3",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "pg": "^8.23.1",
-    "nodemailer": "^6.10.1"
+    "nodemailer": "^6.10.1",
+    "pg": "^8.23.1"
   }
 }
