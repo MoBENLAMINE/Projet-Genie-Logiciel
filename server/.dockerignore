@@ -1,0 +1,11 @@
+node_modules
+npm-debug.log
+.env
+.env.*
+!.env.example
+sauvegardes
+*.dump
+test
+scripts
+Dockerfile
+docker-compose.yml
