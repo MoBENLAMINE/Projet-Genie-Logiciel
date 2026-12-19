@@ -1,0 +1,29 @@
+# Pile locale : API + PostgreSQL (EN1.1). Lancement : docker compose up --build
+# Les secrets sont lus dans le fichier .env (ignoré par Git), à partir de .env.example.
+# Variables attendues dans .env : POSTGRES_PASSWORD (obligatoire), JWT_SECRET (obligatoire), POSTGRES_USER (facultatif).
+services:
+  api:
+    build: .
+    env_file:
+      - .env
+    environment:
+      # L'hôte « db » est le service PostgreSQL ci-dessous, sur le réseau interne de Compose.
+      DATABASE_URL: postgres://${POSTGRES_USER:-garage}:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}@db:5432/garage_rabat
+    ports:
+      - "3000:3000"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: garage_rabat
+      POSTGRES_USER: ${POSTGRES_USER:-garage}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:
