@@ -22,7 +22,7 @@ Les dates sont au format `AAAA-MM-JJTHH:MM`, alignées sur 30 minutes (heure de 
 Exemple de 409 :
 
 ```json
-{ "erreur": "Ce créneau est déjà pris. Voici d’autres créneaux disponibles.", "suggestions": ["2027-01-10T10:00", "2027-01-10T10:30"] }
+{ "erreur": "Ce créneau est déjà pris. Voici d'autres créneaux disponibles.", "suggestions": ["2027-01-10T10:00", "2027-01-10T10:30"] }
 ```
 
 ## Règles
