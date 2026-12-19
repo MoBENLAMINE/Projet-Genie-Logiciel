@@ -50,6 +50,23 @@ test('notifierRendezVous envoie le courriel de confirmation et journalise le suc
   assert.match(journal[0][1], /"statut":"envoye"/);
 });
 
+test('le journal de succès contient le délai d envoi en millisecondes (T16.4)', async () => {
+  pool.query = async () => ({ rows: [details] });
+  definirTransport({ sendMail: async () => { await new Promise((r) => setTimeout(r, 30)); return {}; } });
+
+  await notifierRendezVous('confirmation', 7);
+
+  const entree = JSON.parse(journal[0][1]);
+  assert.equal(typeof entree.duree_ms, 'number');
+  assert.ok(entree.duree_ms >= 25, `délai trop court : ${entree.duree_ms}`);
+});
+
+test('mesurerDelai ne renvoie jamais de valeur négative', () => {
+  const { mesurerDelai } = require('../src/services/notifications');
+  assert.equal(mesurerDelai(1000, 1400), 400);
+  assert.equal(mesurerDelai(2000, 1500), 0);
+});
+
 test('une panne SMTP ne lève pas d exception et est journalisée en erreur', async () => {
   pool.query = async () => ({ rows: [details] });
   definirTransport({ sendMail: async () => { throw new Error('SMTP indisponible'); } });
