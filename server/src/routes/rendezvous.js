@@ -53,7 +53,7 @@ router.post('/', verifierJeton, exigerRole('client'), async (req, res, next) => 
         [prestationId, garageId]
       );
       if (pr.length === 0) {
-        throw new ErreurMetier(400, 'Cette prestation n’appartient pas à ce garage.');
+        throw new ErreurMetier(400, 'Cette prestation n'appartient pas à ce garage.');
       }
       const { rows } = await client.query(
         `INSERT INTO rendez_vous (client_id, garage_id, prestation_id, debut)
@@ -138,7 +138,7 @@ router.patch('/:id/changer', verifierJeton, exigerRole('client'), async (req, re
         throw new ErreurMetier(409, 'Ce rendez-vous ne peut plus être modifié.');
       }
       if (!delaiSuffisant(rdv.debut_actuel)) {
-        throw new ErreurMetier(409, 'Le changement n’est plus possible moins de 2 heures avant le rendez-vous.');
+        throw new ErreurMetier(409, 'Le changement n'est plus possible moins de 2 heures avant le rendez-vous.');
       }
       await libererCreneaux(client, id);
       await client.query(`UPDATE rendez_vous SET debut = $2::timestamp WHERE id = $1`, [id, debut]);
