@@ -8,6 +8,7 @@ const { router: garagesRouter } = require('./routes/garages');
 const prestationsRouter = require('./routes/prestations');
 const creneauxRouter = require('./routes/creneaux');
 const rendezVousRouter = require('./routes/rendezvous');
+const { creerAuth } = require('./routes/auth');
 
 const app = express();
 app.use(express.json());
@@ -15,6 +16,8 @@ app.use(cookieParser());
 
 // Site Garabat (HTML/CSS/JS sans build) servi par la même origine que l'API.
 app.use(express.static(path.join(__dirname, '..', '..', 'web')));
+
+app.use('/auth', creerAuth());
 
 app.use('/garages', garagesRouter);
 app.use('/prestations', prestationsRouter);
