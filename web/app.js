@@ -469,21 +469,49 @@ async function confirmerRendezVous({ garage, prestation, creneau, zone }) {
 }
 
 function demandeConnexion({ garage, prestation, creneau, zone }) {
+  // Connexion réelle (T02.1) ou création de compte (T01.2), puis retour à la confirmation.
+  let mode = 'connexion';
+  const alerte = el('p', { className: 'alerte' });
+  const champNom = el('input', { type: 'text', name: 'nom', autocomplete: 'name', placeholder: 'Nom complet' });
+  const champEmail = el('input', { type: 'email', name: 'email', autocomplete: 'email', required: true, placeholder: 'Adresse e-mail' });
+  const champMdp = el('input', { type: 'password', name: 'mot_de_passe', autocomplete: 'current-password', required: true, placeholder: 'Mot de passe (8 caractères minimum)' });
+  const bouton = el('button', { type: 'submit', className: 'bouton bouton-bloc' }, 'Se connecter');
+  const bascule = el('button', { type: 'button', className: 'lien' }, 'Pas de compte ? Créer un compte');
+  const formulaire = el('form', {
+    className: 'formulaire-connexion',
+    onsubmit: async (evenement) => {
+      evenement.preventDefault();
+      alerte.textContent = '';
+      bouton.disabled = true;
+      try {
+        const identifiants = { email: champEmail.value.trim(), mot_de_passe: champMdp.value };
+        if (mode === 'inscription') {
+          await api('/auth/inscription', { methode: 'POST', corps: { ...identifiants, nom: champNom.value.trim(), role: 'client' } });
+        }
+        await api('/auth/connexion', { methode: 'POST', corps: identifiants });
+        zone.replaceChildren();
+        confirmerRendezVous({ garage, prestation, creneau, zone });
+      } catch (err) {
+        alerte.textContent = err.message;
+      } finally {
+        bouton.disabled = false;
+      }
+    },
+  },
+  champNom, champEmail, champMdp, alerte, bouton, bascule);
+  champNom.hidden = true;
+  bascule.addEventListener('click', () => {
+    mode = mode === 'connexion' ? 'inscription' : 'connexion';
+    champNom.hidden = mode !== 'inscription';
+    champNom.required = mode === 'inscription';
+    champMdp.autocomplete = mode === 'inscription' ? 'new-password' : 'current-password';
+    bouton.textContent = mode === 'inscription' ? 'Créer mon compte' : 'Se connecter';
+    bascule.textContent = mode === 'inscription' ? 'Déjà un compte ? Se connecter' : 'Pas de compte ? Créer un compte';
+    alerte.textContent = '';
+  });
   return el('div', { className: 'connexion-requise' },
     el('p', {}, 'Connectez-vous pour réserver ce créneau.'),
-    el('button', {
-      type: 'button',
-      className: 'bouton bouton-bloc',
-      onclick: async () => {
-        try {
-          await api('/dev/connexion', { methode: 'POST' });
-          zone.replaceChildren();
-          confirmerRendezVous({ garage, prestation, creneau, zone });
-        } catch (_) {
-          notifier('Connexion indisponible sur ce serveur.', true);
-        }
-      },
-    }, 'Continuer en mode démonstration'));
+    formulaire);
 }
 
 function vueConfirmation({ garage, prestation, rdv }) {

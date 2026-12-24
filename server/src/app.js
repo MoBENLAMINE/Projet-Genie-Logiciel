@@ -11,6 +11,8 @@ const rendezVousRouter = require('./routes/rendezvous');
 const { creerAuth } = require('./routes/auth');
 
 const app = express();
+// Derrière le proxy de Render, l'adresse réelle du client vient de X-Forwarded-For (limitation des tentatives).
+app.set('trust proxy', 1);
 app.use(express.json());
 app.use(cookieParser());
 
