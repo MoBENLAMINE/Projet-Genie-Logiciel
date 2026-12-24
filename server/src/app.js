@@ -1,6 +1,7 @@
 // Application Express : routes de la partie garagiste.
 'use strict';
 
+const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const { router: garagesRouter } = require('./routes/garages');
@@ -11,6 +12,9 @@ const rendezVousRouter = require('./routes/rendezvous');
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
+
+// Site Garabat (HTML/CSS/JS sans build) servi par la même origine que l'API.
+app.use(express.static(path.join(__dirname, '..', '..', 'web')));
 
 app.use('/garages', garagesRouter);
 app.use('/prestations', prestationsRouter);
