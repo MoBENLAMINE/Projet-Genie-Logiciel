@@ -97,6 +97,16 @@ async function chercherAdresse(requete) {
   return resultat ? [Number(resultat.lon), Number(resultat.lat)] : null;
 }
 
+// Le service refuse parfois une requête sans raison durable : une seule nouvelle tentative, après une pause.
+async function chercherAvecReprise(requete) {
+  try {
+    return await chercherAdresse(requete);
+  } catch (_) {
+    await pause(2000);
+    return chercherAdresse(requete);
+  }
+}
+
 function geolocaliser(garage, toujoursUtile) {
   const requete = `${garage.adresse}, ${garage.ville}, Maroc`;
   const connu = lireGeo();
@@ -105,11 +115,11 @@ function geolocaliser(garage, toujoursUtile) {
     if (!toujoursUtile()) return null;
     try {
       // Nominatim ne connaît pas toujours le quartier : à défaut, on cherche la rue et la ville seules.
-      let point = await chercherAdresse(requete);
+      let point = await chercherAvecReprise(requete);
       const rueSeule = `${garage.adresse.split(',')[0]}, ${garage.ville}, Maroc`;
       if (!point && rueSeule !== requete) {
         await pause(1100);
-        point = await chercherAdresse(rueSeule);
+        point = await chercherAvecReprise(rueSeule);
       }
       try { localStorage.setItem(CLE_GEO, JSON.stringify({ ...lireGeo(), [requete]: point })); } catch (_) { /* stockage refusé */ }
       return point;
