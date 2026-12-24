@@ -41,9 +41,10 @@ prestations AS (
     RETURNING garage_id
 )
 INSERT INTO creneau (garage_id, debut, statut)
-SELECT g.id, (CURRENT_DATE + j) + h * INTERVAL '1 hour', 'libre'
+SELECT g.id, (CURRENT_DATE + j) + INTERVAL '9 hours' + m.minutes * INTERVAL '1 minute', 'libre'
 FROM garages g
 CROSS JOIN generate_series(1, 5) AS j
-CROSS JOIN (VALUES (9), (10), (11), (14), (15)) AS h(h);
+-- créneaux de 30 minutes : 9h00 à 10h30 (+ 90 min = 10h30), puis 14h00 à 15h30
+CROSS JOIN (VALUES (0), (30), (60), (90), (300), (330), (360), (390)) AS m(minutes);
 
 COMMIT;
