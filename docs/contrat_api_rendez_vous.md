@@ -6,11 +6,11 @@ Les dates sont au format `AAAA-MM-JJTHH:MM`, alignées sur 30 minutes (heure de 
 | Méthode | Route | Rôle | Corps | Réponse réussie |
 |---|---|---|---|---|
 | POST | `/rendez-vous` | client | `{ garage_id, prestation_id, debut }` | 201 `{ id, debut, etat }` |
-| GET | `/rendez-vous/moi` | client | — | 200 `[{ id, debut, etat, garage, prestation }]` |
+| GET | `/rendez-vous/moi` | client | — | 200 `[{ id, debut, etat, garage_id, garage, adresse, ville, telephone, prestation, duree_min, prix_mad }]` |
 | PATCH | `/rendez-vous/:id/annuler` | client | — | 200 `{ id, etat: "annule" }` |
 | PATCH | `/rendez-vous/:id/changer` | client | `{ debut }` | 200 `{ id, debut }` |
 | PATCH | `/rendez-vous/:id/statut` | garage | `{ etat }` (`confirme`, `annule`, `termine`) | 200 `{ id, etat }` |
-| GET | `/rendez-vous/planning?date=AAAA-MM-JJ&vue=jour\|semaine` | garage | — | 200 `[{ debut, statut, rendez_vous_id }]` |
+| GET | `/rendez-vous/planning?date=AAAA-MM-JJ&vue=jour\|semaine` | garage | — | 200 `[{ debut, statut, rendez_vous_id, etat, client, prestation }]` (les trois derniers sont `null` sans rendez-vous) |
 
 ## Erreurs
 

@@ -50,15 +50,31 @@ psql -d garage_rabat -f db/schema_garage.sql
 
 Usage de l'IA autorisé par Mme RETBI.
 
-## Site web (démo locale)
+## Site web
 
-Le dossier `web/` contient le site Garabat (recherche de garages et prise de rendez-vous, d'après les maquettes Figma).
-Pour le voir fonctionner sur un poste de développement, avec une base PostgreSQL et les variables `DATABASE_URL` et `JWT_SECRET` :
+Le dossier `web/` contient le site Garabat, d'après la maquette Figma « Garabat - Maquette 2027 » : accueil, recherche, réservation, mes rendez-vous, connexion, inscription et espace garagiste. Il est en HTML, CSS et JavaScript, sans étape de construction, et l'API le sert elle-même :
 
 ```bash
 cd server
-node src/server.js                  # API sur le port 3000
-node src/demo/serveur_demo.js       # site sur http://localhost:8080
+npm start                           # site et API sur http://localhost:3000
 ```
 
-Le serveur de démonstration crée un compte client sans mot de passe : il ne doit pas être exposé sur Internet.
+Pour avoir des garages à afficher (données fictives, jamais sur une base de production) :
+
+```bash
+psql -d garage_rabat -f db/rendez_vous.sql
+psql -d garage_rabat -f db/donnees_demo_rabat.sql
+```
+
+| Fichier | Rôle |
+|---|---|
+| `commun.js` | Appels à l'API, dates, éléments partagés (plaque, boutons, champs) |
+| `carte.js` | Carte des garages |
+| `client.js` | Accueil, recherche, réservation, confirmation, mes rendez-vous |
+| `compte.js` | Connexion, inscription, compte |
+| `garage.js` | Profil, prestations et planning du garagiste |
+| `app.js` | En-tête et routage |
+
+La carte utilise MapLibre GL et les tuiles [OpenFreeMap](https://openfreemap.org), sans clé ni inscription. Les adresses sont placées avec Nominatim (OpenStreetMap). La mention des sources sur la carte est obligatoire.
+
+Licences des ressources incluses : polices Gabarito et Hanken Grotesk (OFL), icônes Lucide (ISC), MapLibre GL (BSD-3).

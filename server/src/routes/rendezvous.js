@@ -76,7 +76,9 @@ router.post('/', verifierJeton, exigerRole('client'), async (req, res, next) => 
 router.get('/moi', verifierJeton, exigerRole('client'), async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT r.id, r.debut, r.etat, g.nom AS garage, p.type AS prestation
+      `SELECT r.id, to_char(r.debut, 'YYYY-MM-DD"T"HH24:MI') AS debut, r.etat,
+              g.id AS garage_id, g.nom AS garage, g.adresse, g.ville, g.telephone,
+              p.type AS prestation, p.duree_min, p.prix_mad
        FROM rendez_vous r
        JOIN garage g ON g.id = r.garage_id
        JOIN prestation p ON p.id = r.prestation_id
@@ -192,8 +194,12 @@ router.get('/planning', verifierJeton, exigerRole('garage'), async (req, res, ne
     const garageId = await garageDuCompte(req.utilisateur.id);
     if (!garageId) return res.status(409).json({ erreur: "Créez d'abord le profil de votre garage." });
     const { rows } = await pool.query(
-      `SELECT c.debut, c.statut, c.rendez_vous_id
+      `SELECT to_char(c.debut, 'YYYY-MM-DD"T"HH24:MI') AS debut, c.statut, c.rendez_vous_id,
+              r.etat, u.nom AS client, p.type AS prestation
        FROM creneau c
+       LEFT JOIN rendez_vous r ON r.id = c.rendez_vous_id AND r.garage_id = c.garage_id
+       LEFT JOIN utilisateur u ON u.id = r.client_id
+       LEFT JOIN prestation p ON p.id = r.prestation_id
        WHERE c.garage_id = $1
          AND c.debut >= $2::date AND c.debut < $2::date + ($3 * interval '1 day')
        ORDER BY c.debut`,

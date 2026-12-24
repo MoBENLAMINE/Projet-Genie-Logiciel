@@ -21,6 +21,20 @@ function valider(corps) {
   return null;
 }
 
+// GET /garages/moi : fiche du garage du compte connecté, quel que soit son statut (écran « Profil du garage »).
+router.get('/moi', verifierJeton, exigerRole('garage'), async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      'SELECT id, nom, adresse, ville, horaires, telephone, statut FROM garage WHERE utilisateur_id = $1',
+      [req.utilisateur.id]
+    );
+    if (rows.length === 0) return res.status(404).json({ erreur: "Vous n'avez pas encore créé le profil de votre garage." });
+    return res.json(rows[0]);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // PUT /garages/moi : création à la première sauvegarde, puis modification (T03.2).
 router.put('/moi', verifierJeton, exigerRole('garage'), async (req, res, next) => {
   const erreur = valider(req.body || {});

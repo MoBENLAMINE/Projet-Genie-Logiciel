@@ -1,309 +1,312 @@
-// Espace garagiste (démo) : profil, prestations et planning, d'après les maquettes 06, 07 et 08.
-// La démo n'a pas de connexion garagiste : les données sont des exemples gardés dans la page,
-// rien n'est envoyé à l'API.
+// Espace garagiste : profil (08), prestations (09) et planning (10), branchés sur l'API.
+'use strict';
 
-const GICONES = {
-  coche: 'assets/1b9ecdc6e7b9cc05.svg',
-  cocheVert: 'assets/89ec597167b25547.svg',
-  bouclier: 'assets/3e51db5dfa2ad06a.svg',
-  plus: 'assets/7193df7bddc035c1.svg',
-  horloge: 'assets/b1397a7d75729b86.svg',
-  etoile: 'assets/748ca4bd14dc5c2c.svg',
-  euro: 'assets/07362cb8f31d781a.svg',
-  graphique: 'assets/4f93f19adeaba3af.svg',
-  kpiCalendrier: 'assets/249c87381f72af3a.svg',
-};
-// Chaque icône de menu existe en deux couleurs (inactive, active) : les SVG ont leur couleur figée.
-const ICONES_MENU = {
-  profil: ['assets/3a6c58aeb8844ee7.svg', 'assets/17d6bd34f845a8b7.svg'],
-  prestations: ['assets/1a73a190760ca221.svg', 'assets/758d5194d7dc91e5.svg'],
-  planning: ['assets/a6a7eac7ed5c4c26.svg', 'assets/166553daac62f0cc.svg'],
-};
-const PHOTO_COUVERTURE = 'assets/3dd93907d7f96c86.png';
-const PHOTO_ATELIER = 'assets/cb3184eddafac126.png';
-const ONGLETS_GARAGE = [
-  { id: 'profil', libelle: 'Mon profil' },
-  { id: 'prestations', libelle: 'Prestations' },
-  { id: 'planning', libelle: 'Planning' },
-];
+const PAGES_GARAGE = { profil: ['Profil du garage', 'store'], prestations: ['Prestations', 'wrench'], planning: ['Planning', 'calendar'] };
+const STATUTS_GARAGE = { valide: ['Visible par les clients', ''], en_attente: ['En attente de validation', 'ambre'], refuse: ['Dossier refusé', 'rouge'] };
 const DUREES = [30, 60, 90, 120];
 
-// Données de démo : le garage et ses prestations (valeurs de la maquette).
-const GARAGE = {
-  nom: 'Garage Atlas Agdal',
-  adresse: 'Avenue Hassan II, n° 42',
-  ville: 'Rabat',
-  telephone: '+212 5 37 00 00 00',
-  description: 'Spécialiste de la vidange, des freins et du diagnostic électronique.',
-};
-let prestations = [
-  { id: 1, nom: 'Vidange complète + filtre', duree: 60, prix: 350, actif: true },
-  { id: 2, nom: 'Freinage avant', duree: 60, prix: 420, actif: true },
-  { id: 3, nom: 'Diagnostic électronique', duree: 30, prix: 150, actif: true },
-  { id: 4, nom: 'Climatisation (recharge)', duree: 90, prix: 280, actif: false },
-  { id: 5, nom: 'Géométrie des trains', duree: 120, prix: 390, actif: true },
-];
-let prestationEditee = 1;
+let monGarage = null; // fiche du garage connecté, ou null tant que le profil n'existe pas
 
-// Planning : 20 créneaux de 30 min, de 08:00 à 17:30, pour les 6 jours de la semaine.
-// Chaque bloc : [première ligne, nombre de lignes, état, libellé].
-const HEURES = Array.from({ length: 20 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
-const PLANNING_INITIAL = [
-  { jour: 'Lun 14', blocs: [[2, 2, 'reserve', 'Vidange · 09:00'], [8, 2, 'pause', 'Pause'], [12, 2, 'reserve', 'Vidange · 14:00']] },
-  { jour: 'Mar 15', blocs: [[6, 2, 'reserve', 'Vidange · 11:00'], [16, 2, 'reserve', 'Vidange · 16:00']] },
-  { jour: 'Mer 16', blocs: [[0, 4, 'reserve', 'Vidange · 08:00'], [10, 2, 'pause', 'Pause']] },
-  { jour: 'Jeu 17', blocs: [[4, 2, 'reserve', 'Vidange · 10:00'], [16, 2, 'pause', 'Pause']] },
-  { jour: 'Ven 18', blocs: [[10, 4, 'reserve', 'Vidange · 13:00']] },
-  { jour: 'Sam 19', blocs: [[0, 2, 'pause', 'Pause'], [6, 2, 'reserve', 'Vidange · 11:00'], [14, 2, 'pause', 'Pause']] },
-];
-const creerPlanning = () => PLANNING_INITIAL.map((j) => {
-  const creneaux = Array.from({ length: 20 }, () => ({ etat: 'libre', libelle: '' }));
-  for (const [debut, nombre, etat, libelle] of j.blocs) {
-    for (let k = 0; k < nombre; k++) creneaux[debut + k] = { etat, libelle: k === 0 ? libelle : '' };
+function cadreGarage(page, contenu) {
+  const menu = el('aside', { className: 'menu-garage' },
+    logo(),
+    el('nav', { 'aria-label': 'Espace garage' }, Object.entries(PAGES_GARAGE).map(([cle, [nom, ic]]) => el('a', { href: `#/garagiste/${cle}`, 'aria-current': cle === page ? 'page' : null }, icone(ic), nom))),
+    el('div', { className: 'menu-pied' }, avatar(),
+      el('div', { className: 'grandit' }, el('b', { className: 'petit' }, session.nom), el('p', { className: 'petit gris' }, monGarage?.nom || 'Garage à créer')),
+      el('button', { type: 'button', className: 'carre nu', 'aria-label': 'Se déconnecter', onclick: deconnecter }, icone('log-out'))));
+  vueCourante(el('div', { className: 'espace-garage' }, menu, el('div', { className: 'contenu-garage' }, contenu)),
+    { titre: PAGES_GARAGE[page][0], cadre: 'garage', page });
+}
+
+async function vueEspaceGarage(page) {
+  const vue = nouvelleVue();
+  if (!session) { location.replace(lienConnexion()); return; }
+  if (session.role !== 'garage') {
+    vueCourante(el('div', { className: 'page' }, etatVide('Espace réservé aux garagistes', 'Vous êtes connecté avec un compte client.', bouton('Trouver un garage', { href: '#/recherche' }))), { titre: 'Espace garage' });
+    return;
   }
-  return { jour: j.jour, creneaux };
-});
-let planning = creerPlanning();
-
-// ---------- Briques communes ----------
-
-const imageIcone = (src, classe = 'icone') => el('img', { src, alt: '', 'aria-hidden': 'true', className: classe });
-
-function marquerNavigation(section) {
-  for (const lien of document.querySelectorAll('[data-section]')) {
-    const actif = lien.dataset.section === section;
-    lien.classList.toggle('actif', actif);
-    if (actif) lien.setAttribute('aria-current', 'page');
-    else lien.removeAttribute('aria-current');
+  cadreGarage(page, chargement('Chargement…'));
+  try {
+    try {
+      monGarage = await api('/garages/moi');
+    } catch (err) {
+      if (err.statut !== 404) throw err;
+      monGarage = null;
+    }
+    if (estPerimee(vue)) return;
+    if (page === 'profil') await vueProfil(vue);
+    else if (!monGarage) cadreGarage(page, etatVide('Commencez par le profil de votre garage', 'Le nom, l’adresse et les horaires sont demandés avant d’ajouter des prestations et des créneaux.', bouton('Remplir le profil', { href: '#/garagiste/profil' })));
+    else if (page === 'prestations') await vuePrestations(vue);
+    else await vuePlanning(vue);
+  } catch (err) {
+    if (estPerimee(vue)) return;
+    if (err.statut === 401) { session = null; location.replace(lienConnexion()); return; }
+    cadreGarage(page, alerte(err.message));
   }
 }
 
-function champ(libelle, valeur, { multiligne = false } = {}) {
-  const saisie = multiligne
-    ? el('textarea', { className: 'saisie zone', rows: 3 })
-    : el('input', { className: 'saisie', type: 'text' });
-  saisie.value = valeur;
-  return { saisie, bloc: el('label', { className: 'champ' }, el('span', { className: 'champ-libelle' }, libelle), saisie) };
-}
+// ---------- 08 Profil ----------
 
-function cadreGarage(section, contenu) {
-  const menu = el('aside', { className: 'barre-garage', 'aria-label': 'Menu de l’espace garagiste' },
-    ...ONGLETS_GARAGE.map((o) => {
-      const actif = o.id === section;
-      return el('a', { href: `#/garagiste/${o.id}`, className: `onglet-garage${actif ? ' actif' : ''}`, 'aria-current': actif ? 'page' : undefined },
-        imageIcone(ICONES_MENU[o.id][actif ? 1 : 0], 'icone-onglet'), o.libelle);
-    }));
-  return el('div', { className: 'espace-garage' }, menu, el('section', { className: 'contenu-garage' }, ...[].concat(contenu)));
-}
+async function vueProfil(vue) {
+  const g = monGarage || {};
+  const semaine = monGarage ? await api(lien('/rendez-vous/planning', { date: lundiDe(aujourdhui()), vue: 'semaine' })) : [];
+  if (estPerimee(vue)) return;
 
-function enTeteGarage(titre, sousTitre, droite = null) {
-  return el('div', { className: 'entete-page' },
-    el('div', {}, el('h1', { className: 'titre-page' }, titre), el('p', { className: 'sous-titre' }, sousTitre)),
-    droite);
-}
-
-const notifierDemo = (texte) => notifier(`${texte} (démo : rien n’est envoyé au serveur)`);
-
-// ---------- 06 Profil du garage ----------
-
-function vueProfilGarage() {
-  const nom = champ('Nom du garage', GARAGE.nom);
-  const adresse = champ('Adresse', GARAGE.adresse);
-  const ville = champ('Ville', GARAGE.ville);
-  const telephone = champ('Téléphone', GARAGE.telephone);
-  const description = champ('Description', GARAGE.description, { multiligne: true });
-
-  const enregistrer = el('button', {
-    type: 'button', className: 'bouton-garage',
-    onclick: () => {
-      if (!nom.saisie.value.trim()) return notifier('Le nom du garage est obligatoire.', true);
-      Object.assign(GARAGE, {
-        nom: nom.saisie.value.trim(), adresse: adresse.saisie.value.trim(), ville: ville.saisie.value.trim(),
-        telephone: telephone.saisie.value.trim(), description: description.saisie.value.trim(),
+  const nom = champ('Nom du garage', { value: g.nom || '', required: true, maxlength: 150 });
+  const telephone = champ('Téléphone', { type: 'tel', value: g.telephone || '', maxlength: 30, autocomplete: 'tel' });
+  const adresse = champ('Adresse', { value: g.adresse || '', required: true, maxlength: 255, aide: 'Elle place votre garage sur la carte.' });
+  const ville = champ('Ville', { value: g.ville || DEFAULT_VILLE, required: true, maxlength: 100 });
+  const horaires = champ('Horaires', { value: g.horaires || '', required: true, maxlength: 255, placeholder: 'Lundi au samedi, 8 h 30 à 18 h', aide: 'Texte affiché aux clients. Les heures réservables s’ouvrent dans le planning.' });
+  const erreur = el('div', {});
+  const enregistrer = bouton(monGarage ? 'Enregistrer' : 'Créer mon garage', { type: 'submit', form: 'form-profil' });
+  const formulaire = el('form', {
+    id: 'form-profil', className: 'formulaire',
+    onsubmit: (e) => {
+      e.preventDefault();
+      erreur.replaceChildren();
+      pendant(enregistrer, async () => {
+        try {
+          await api('/garages/moi', { methode: 'PUT', corps: {
+            nom: nom.saisie.value, telephone: telephone.saisie.value, adresse: adresse.saisie.value, ville: ville.saisie.value, horaires: horaires.saisie.value,
+          } });
+          notifier('Profil enregistré.');
+          naviguer();
+        } catch (err) { erreur.replaceChildren(alerte(err.message)); }
       });
-      notifierDemo('Profil enregistré');
-      vueProfilGarage();
     },
-  }, imageIcone(GICONES.coche, 'icone-petit'), 'Enregistrer');
+  }, el('div', { className: 'champs' }, nom.bloc, telephone.bloc), el('div', { className: 'champs' }, adresse.bloc, ville.bloc), horaires.bloc, erreur);
 
-  const kpi = (libelle, icone, valeur) => el('div', { className: 'kpi' },
-    el('div', { className: 'kpi-haut' }, el('span', { className: 'kpi-libelle' }, libelle),
-      el('span', { className: 'kpi-icone' }, imageIcone(GICONES[icone], 'icone-petit'))),
-    el('p', { className: 'kpi-valeur' }, valeur));
+  const rdvs = rendezVousDu(semaine);
+  const chiffre = (valeur, texte) => el('div', {}, el('b', { className: 'h3' }, valeur), el('p', { className: 'petit gris' }, texte));
+  const libres = semaine.filter((c) => c.statut === 'libre' && new Date(`${c.debut}:00`) > new Date()).length;
+  const etape = (faite, texte) => el('li', { className: faite ? '' : 'attente' }, icone(faite ? 'check' : 'clock'), texte);
+  const { statut } = g;
 
-  const etape = (libelle, etat) => el('div', { className: 'etape' },
-    el('span', { className: 'etape-gauche' },
-      imageIcone(etat === 'ok' ? GICONES.cocheVert : GICONES.horloge, 'icone-petit'), libelle),
-    el('span', etat === 'ok' ? { className: 'etape-ok' } : { className: 'etape-attente' }, etat === 'ok' ? 'Terminé' : 'En cours'));
-
-  const couverture = el('header', { className: 'couverture' },
-    el('img', { src: PHOTO_COUVERTURE, alt: '' }),
-    el('div', { className: 'voile', 'aria-hidden': 'true' }),
-    el('div', { className: 'couverture-texte' },
-      el('div', {},
-        el('h1', { className: 'couverture-titre' }, GARAGE.nom),
-        el('p', { className: 'couverture-sous' }, `${GARAGE.ville} · Inscrit le 2 déc. 2026`)),
-      el('span', { className: 'pastille pastille-ambre' }, 'En attente de validation')));
-
-  vueCourante(cadreGarage('profil', [
-    couverture,
-    el('div', { className: 'rangee-kpi' },
-      kpi('Réservations ce mois', 'kpiCalendrier', '42'),
-      kpi('Note moyenne', 'etoile', '4,8'),
-      kpi('Chiffre d’affaires', 'euro', '18 400 MAD'),
-      kpi('Taux d’occupation', 'graphique', '76 %')),
-    el('div', { className: 'grille-deux' },
-      el('form', { className: 'carte carte-form', onsubmit: (e) => e.preventDefault() },
-        el('h2', { className: 'titre-carte' }, 'Informations du garage'),
-        el('div', { className: 'ligne-champs' }, nom.bloc, telephone.bloc),
-        el('div', { className: 'ligne-champs' }, adresse.bloc, ville.bloc),
-        description.bloc,
-        enregistrer),
-      el('div', { className: 'colonne-droite' },
-        el('div', { className: 'carte' },
-          el('h2', { className: 'titre-carte-petit' }, 'Statut de validation'),
-          etape('Compte créé', 'ok'),
-          etape('Documents envoyés (RC, patente)', 'ok'),
-          etape('Validation administrateur', 'attente')),
-        el('div', { className: 'carte' },
-          el('h2', { className: 'titre-carte-petit' }, 'Photos du garage'),
-          el('div', { className: 'photos' },
-            el('img', { src: PHOTO_COUVERTURE, alt: 'Atelier du garage' }),
-            el('img', { src: PHOTO_ATELIER, alt: 'Outils de l’atelier' })))))
-  ]));
+  cadreGarage('profil', [
+    el('div', { className: 'rangee' },
+      el('div', {}, el('h1', { className: 'h2' }, g.nom || 'Créez votre garage'),
+        monGarage ? pastille(...STATUTS_GARAGE[statut]) : el('p', { className: 'gris' }, 'Ces informations seront vues par les clients.')),
+      el('div', { className: 'boutons' }, statut === 'valide' && bouton('Voir ma page', { genre: 'clair', icone: 'eye', href: lien(`#/garage/${g.id}`, { ville: g.ville }) }), enregistrer)),
+    el('div', { className: 'grille-profil' },
+      el('div', {}, formulaire,
+        monGarage && el('div', { className: 'chiffres' }, chiffre(rdvs.length, 'rendez-vous cette semaine'),
+          chiffre(rdvs.filter((r) => r.etat === 'a_confirmer').length, 'à confirmer'), chiffre(libres, 'créneaux encore libres'))),
+      el('aside', { className: 'panneau' }, el('h2', { className: 'h4' }, 'Votre dossier'),
+        el('ul', { className: 'etapes' }, etape(true, 'Compte créé'), etape(Boolean(monGarage), 'Profil rempli'),
+          etape(statut === 'valide', statut === 'refuse' ? 'Dossier refusé par l’administrateur' : statut === 'valide' ? 'Garage validé par l’administrateur' : 'Validation par l’administrateur')),
+        el('p', { className: 'petit gris' }, statut === 'valide' ? 'Les clients trouvent votre garage dans la recherche dès qu’il propose une prestation.' : 'Votre garage n’apparaît pas dans la recherche avant la validation. Vous pouvez déjà préparer vos prestations et votre planning.')))]);
 }
 
-// ---------- 07 Prestations ----------
+// ---------- 09 Prestations ----------
 
-function tableauPrestations() {
-  const lignes = prestations.map((p) => el('tr', {
-    className: `ligne${p.id === prestationEditee ? ' actif' : ''}`,
-    onclick: () => { prestationEditee = p.id; vuePrestationsGarage(); },
+let prestationChoisie = null; // identifiant, ou « nouvelle »
+
+async function vuePrestations(vue) {
+  const liste = await api('/prestations');
+  if (estPerimee(vue)) return;
+  if (prestationChoisie !== 'nouvelle' && !liste.some((p) => p.id === prestationChoisie)) {
+    prestationChoisie = liste.length ? liste[0].id : 'nouvelle';
+  }
+  const dessiner = () => {
+    const actuelle = liste.find((p) => p.id === prestationChoisie);
+    const choisir = (id) => () => { prestationChoisie = id; dessiner(); $('.editeur select').focus(); };
+    const enLigne = monGarage.statut === 'valide';
+    cadreGarage('prestations', [
+      el('div', { className: 'rangee' },
+        el('div', {}, el('h1', { className: 'h2' }, 'Prestations'), el('p', { className: 'gris' }, 'Ce que les clients peuvent réserver, avec la durée et le prix.')),
+        bouton('Ajouter une prestation', { icone: 'plus', onclick: choisir('nouvelle') })),
+      el('div', { className: 'grille-prestations' },
+        el('div', { className: 'lignes-prestations' },
+          liste.length === 0 && el('p', { className: 'gris' }, 'Aucune prestation pour le moment. Ajoutez la première avec le formulaire.'),
+          liste.map((p) => el('button', { type: 'button', className: 'ligne-prestation', 'aria-pressed': String(p.id === prestationChoisie), onclick: choisir(p.id) },
+            icone(PRESTATIONS[p.type].icone, 24), el('b', { className: 'grandit' }, PRESTATIONS[p.type].nom), el('span', {}, `${p.duree_min} min`), el('b', {}, formaterMAD(p.prix_mad)),
+            pastille(enLigne ? 'En ligne' : 'En attente', enLigne ? '' : 'ambre'))),
+          el('p', { className: 'info' }, icone('info'), 'Le nouveau prix et la nouvelle durée s’affichent aussi sur les rendez-vous déjà pris pour cette prestation.')),
+        editeurPrestation(actuelle)),
+    ]);
+  };
+  dessiner();
+}
+
+function editeurPrestation(p) {
+  const type = champ('Type', { options: Object.entries(PRESTATIONS).map(([v, x]) => [v, x.nom]), value: p ? p.type : 'vidange' });
+  const prix = champ('Prix en MAD', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', required: true, value: p ? Number(p.prix_mad) : '' });
+  const durees = [...new Set([...DUREES, ...(p ? [p.duree_min] : [])])].sort((a, b) => a - b);
+  const erreur = el('div', {});
+  const enregistrer = bouton(p ? 'Enregistrer la prestation' : 'Ajouter la prestation', { grand: true, type: 'submit' });
+  const formulaire = el('form', {
+    className: 'panneau editeur formulaire',
+    onsubmit: (e) => {
+      e.preventDefault();
+      erreur.replaceChildren();
+      const corps = { type: type.saisie.value, duree_min: Number(new FormData(formulaire).get('duree')), prix_mad: prix.saisie.value };
+      pendant(enregistrer, async () => {
+        try {
+          const enregistree = p
+            ? await api(`/prestations/${p.id}`, { methode: 'PUT', corps })
+            : await api('/prestations', { methode: 'POST', corps });
+          prestationChoisie = enregistree.id;
+          notifier(p ? 'Prestation enregistrée.' : 'Prestation ajoutée.');
+          naviguer();
+        } catch (err) { erreur.replaceChildren(alerte(err.message)); }
+      });
+    },
   },
-    el('td', { className: 'cellule-nom' }, p.nom),
-    el('td', {}, `${p.duree} min`),
-    el('td', { className: 'prix' }, formaterMAD(p.prix)),
-    el('td', {}, el('button', {
-      type: 'button',
-      className: `pastille ${p.actif ? 'pastille-teal' : 'pastille-grise'}`,
-      onclick: (e) => { e.stopPropagation(); p.actif = !p.actif; vuePrestationsGarage(); },
-    }, p.actif ? 'Active' : 'Inactive'))));
-  return el('div', { className: 'carte carte-table' },
-    el('table', { className: 'tableau' },
-      el('thead', {}, el('tr', {}, ...['Prestation', 'Durée', 'Prix', 'Statut'].map((t) => el('th', {}, t)))),
-      el('tbody', {}, ...lignes)));
+    el('h2', { className: 'h3' }, p ? PRESTATIONS[p.type].nom : 'Nouvelle prestation'),
+    type.bloc,
+    el('fieldset', { className: 'durees' }, el('legend', {}, 'Durée'),
+      el('div', {}, durees.map((d) => el('label', {}, el('input', { type: 'radio', name: 'duree', value: d, checked: d === (p ? p.duree_min : 60) }), el('span', {}, d)))),
+      el('p', { className: 'petit gris' }, 'En minutes, par tranche de 30')),
+    prix.bloc, erreur, enregistrer);
+  return formulaire;
 }
 
-function formulairePrestation(p) {
-  const nom = champ('Nom de la prestation', p.nom);
-  const prix = champ('Prix (MAD)', String(p.prix));
-  let duree = p.duree;
-  const boutons = new Map();
-  const choisir = (d) => {
-    duree = d;
-    for (const [valeur, bouton] of boutons) {
-      bouton.classList.toggle('actif', valeur === d);
-      bouton.setAttribute('aria-pressed', String(valeur === d));
-    }
-  };
-  for (const d of DUREES) {
-    boutons.set(d, el('button', { type: 'button', className: 'segment', 'aria-pressed': 'false', onclick: () => choisir(d) }, `${d} min`));
+// ---------- 10 Planning ----------
+
+function lundiDe(iso) {
+  return ajouterJours(iso, -((midi(iso).getDay() + 6) % 7));
+}
+
+// Regroupe les créneaux de 30 minutes d'un même rendez-vous : { id, debut, nombre, etat, client, prestation }.
+function rendezVousDu(creneaux) {
+  const rdvs = new Map();
+  for (const c of creneaux) {
+    if (c.statut !== 'reserve') continue;
+    const rdv = rdvs.get(c.rendez_vous_id);
+    if (rdv) rdv.nombre += 1;
+    else rdvs.set(c.rendez_vous_id, { id: c.rendez_vous_id, debut: c.debut, nombre: 1, etat: c.etat, client: c.client, prestation: c.prestation });
   }
-  choisir(duree);
-  const aide = el('p', { className: 'aide', role: 'status' }, 'Durée multiple de 30 min, prix ≥ 0 MAD.');
-
-  const enregistrer = () => {
-    const nomSaisi = nom.saisie.value.trim();
-    const prixSaisi = prix.saisie.value.trim();
-    let erreur = '';
-    if (!nomSaisi) erreur = 'Le nom de la prestation est obligatoire.';
-    else if (duree % 30 !== 0) erreur = 'La durée doit être un multiple de 30 min.';
-    else if (!/^\d+$/.test(prixSaisi)) erreur = 'Le prix doit être un nombre entier de MAD, 0 ou plus.';
-    if (erreur) {
-      aide.textContent = erreur;
-      aide.classList.add('erreur');
-      return;
-    }
-    Object.assign(p, { nom: nomSaisi, duree, prix: Number(prixSaisi) });
-    notifierDemo('Prestation enregistrée');
-    vuePrestationsGarage();
-  };
-
-  return el('div', { className: 'carte carte-edition' },
-    el('img', { className: 'photo-carte', src: PHOTO_ATELIER, alt: '' }),
-    el('h2', { className: 'titre-carte-petit' }, `Modifier : ${p.nom}`),
-    nom.bloc,
-    el('div', { className: 'champ' },
-      el('span', { className: 'champ-libelle' }, 'Durée'),
-      el('div', { className: 'segments' }, ...boutons.values())),
-    prix.bloc,
-    aide,
-    el('button', { type: 'button', className: 'bouton-garage bouton-large', onclick: enregistrer }, 'Enregistrer la prestation'));
+  return [...rdvs.values()];
 }
 
-function vuePrestationsGarage() {
-  const actuelle = prestations.find((p) => p.id === prestationEditee) || prestations[0];
-  const nouvelle = el('button', {
-    type: 'button', className: 'bouton-garage',
-    onclick: () => {
-      const id = Math.max(0, ...prestations.map((p) => p.id)) + 1;
-      prestations = [...prestations, { id, nom: 'Nouvelle prestation', duree: 30, prix: 0, actif: true }];
-      prestationEditee = id;
-      vuePrestationsGarage();
+const enMinutes = (heure) => Number(heure.slice(0, 2)) * 60 + Number(heure.slice(3, 5));
+const enHeure = (minutes) => `${deuxChiffres(Math.floor(minutes / 60))}:${deuxChiffres(minutes % 60)}`;
+
+async function vuePlanning(vue) {
+  const demandee = parametresDuHash().get('semaine');
+  const lundi = lundiDe(estDateValide(demandee) ? demandee : aujourdhui());
+  const creneaux = await api(lien('/rendez-vous/planning', { date: lundi, vue: 'semaine' }));
+  if (estPerimee(vue)) return;
+
+  const parDebut = new Map(creneaux.map((c) => [c.debut, c]));
+  const rdvs = rendezVousDu(creneaux);
+  // Dimanche n'est affiché que si le garage y a ouvert des créneaux.
+  const dimanche = ajouterJours(lundi, 6);
+  const jours = Array.from({ length: creneaux.some((c) => dateDe(c.debut) === dimanche) ? 7 : 6 }, (_, i) => ajouterJours(lundi, i));
+  const heures = creneaux.map((c) => enMinutes(heureDe(c.debut)));
+  const debut = Math.min(540, ...heures);
+  const fin = Math.max(1080, ...heures.map((h) => h + 30));
+  const ligneDe = (minutes) => (minutes - debut) / 30 + 2;
+
+  const grille = el('div', { className: 'planning' });
+  grille.style.setProperty('--jours', jours.length);
+  grille.style.setProperty('--lignes', (fin - debut) / 30);
+  const placer = (noeud, colonne, ligne, nombre = 1) => {
+    noeud.style.gridArea = `${ligne} / ${colonne} / span ${nombre} / auto`;
+    grille.append(noeud);
+  };
+  for (let m = debut; m < fin; m += 30) {
+    if (m % 60 === 0) placer(el('span', { className: 'planning-heure' }, enHeure(m)), 1, ligneDe(m));
+  }
+  jours.forEach((iso, i) => {
+    const duJour = rdvs.filter((r) => dateDe(r.debut) === iso);
+    placer(el('div', { className: `planning-jour${iso === aujourdhui() ? ' courant' : ''}` }, el('b', {}, `${majuscule(dateFr(iso, { weekday: 'short' }))} ${midi(iso).getDate()}`),
+      el('span', {}, `${duJour.length} rendez-vous`)), i + 2, 1);
+    for (let m = debut; m < fin; m += 30) {
+      const statut = parDebut.get(`${iso}T${enHeure(m)}`)?.statut || 'ferme';
+      placer(el('span', { className: `cellule ${statut}${m % 60 === 0 ? ' pleine' : ''}` }), i + 2, ligneDe(m));
+    }
+    for (const r of duJour) {
+      placer(el('button', { type: 'button', className: `evenement ${r.etat || ''}${r.nombre === 1 ? ' court' : ''}`, onclick: () => ouvrirRendezVous(r) },
+        el('b', {}, PRESTATIONS[r.prestation]?.nom || 'Rendez-vous'), el('span', {}, r.client || '')), i + 2, ligneDe(enMinutes(heureDe(r.debut))), r.nombre);
+    }
+  });
+
+  const dernier = jours[jours.length - 1];
+  const legende = (classe, texte) => el('span', {}, el('i', { className: classe }), texte);
+  const versSemaine = (n) => lien('#/garagiste/planning', { semaine: ajouterJours(lundi, n) });
+  cadreGarage('planning', [
+    el('div', { className: 'rangee entete-planning' },
+      el('div', { className: 'semaine' }, el('h1', { className: 'h2' }, `${jourMois(lundi)} au ${jourMois(dernier)}`),
+        el('a', { className: 'carre', 'aria-label': 'Semaine précédente', href: versSemaine(-7) }, icone('chevron-left')),
+        el('a', { className: 'carre', 'aria-label': 'Semaine suivante', href: versSemaine(7) }, icone('chevron-right'))),
+      el('div', { className: 'legende' }, legende('confirme', 'Confirmé'), legende('a_confirmer', 'À confirmer'), legende('libre', 'Libre'), legende('ferme', 'Fermé')),
+      bouton('Ouvrir des créneaux', { icone: 'plus', onclick: () => ouvrirCreneaux(lundi) })),
+    creneaux.length === 0 && el('p', { className: 'info' }, icone('info'), 'Aucun créneau ouvert cette semaine : les clients ne peuvent pas réserver.'),
+    el('div', { className: 'planning-cadre', tabindex: 0, role: 'region', 'aria-label': 'Planning de la semaine' }, grille),
+  ]);
+}
+
+function ouvrirRendezVous(r) {
+  ouvrirFenetre(`${PRESTATIONS[r.prestation]?.nom || 'Rendez-vous'}, ${r.client || 'client'}`, (fermer) => {
+    const erreur = el('div', {});
+    const changer = (etat, texte, genre, message) => {
+      const b = bouton(texte, { genre, onclick: () => pendant(b, async () => {
+        try {
+          await api(`/rendez-vous/${r.id}/statut`, { methode: 'PATCH', corps: { etat } });
+          fermer();
+          notifier(message);
+          naviguer();
+        } catch (err) { erreur.replaceChildren(alerte(err.message)); }
+      }) });
+      return b;
+    };
+    const commence = new Date(`${r.debut}:00`) <= new Date();
+    return [
+      el('div', { className: 'rangee' }, plaque(r.debut, 'm'), r.etat && pastille(...ETATS_RDV[r.etat])),
+      el('p', {}, `${r.nombre * 30} min, fin prévue à ${heureDe(avancerMinutes(r.debut, r.nombre * 30))}.`),
+      erreur,
+      r.etat !== 'termine' && el('div', { className: 'boutons' },
+        r.etat === 'a_confirmer' && changer('confirme', 'Confirmer', 'plein', 'Rendez-vous confirmé.'),
+        commence && changer('termine', 'Marquer terminé', 'clair', 'Rendez-vous terminé.'),
+        changer('annule', 'Annuler ce rendez-vous', 'danger', 'Rendez-vous annulé, le créneau est de nouveau libre.')),
+    ];
+  });
+}
+
+// Ouvre des créneaux jour par jour : l'API remplit toute la plage donnée, nuits comprises si on lui passe plusieurs jours.
+function ouvrirCreneaux(lundi) {
+  ouvrirFenetre('Ouvrir des créneaux', (fermer) => {
+    const premier = lundi < aujourdhui() ? aujourdhui() : lundi;
+    const heures = Array.from({ length: 33 }, (_, i) => enHeure(360 + i * 30)).map((h) => [h, h]);
+    const du = champ('Du', { type: 'date', value: premier, min: aujourdhui(), required: true });
+    const au = champ('Au', { type: 'date', value: ajouterJours(lundi, 5) < premier ? premier : ajouterJours(lundi, 5), min: aujourdhui(), required: true });
+    const de = champ('De', { options: heures, value: '09:00' });
+    const a = champ('À', { options: heures, value: '18:00' });
+    const jours = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((nom, i) => el('label', {}, el('input', { type: 'checkbox', name: 'jour', value: (i + 1) % 7, checked: i < 6 }), el('span', {}, nom)));
+    const erreur = el('div', {});
+    const valider = bouton('Ouvrir ces créneaux', { grand: true, type: 'submit' });
+    const formulaire = el('form', {
+      className: 'formulaire',
+      onsubmit: (e) => {
+        e.preventDefault();
+        const refuser = (texte) => erreur.replaceChildren(alerte(texte));
+        const choisis = new Set(new FormData(formulaire).getAll('jour').map(Number));
+        const dates = [];
+        for (let iso = du.saisie.value; iso <= au.saisie.value && dates.length <= 31; iso = ajouterJours(iso, 1)) dates.push(iso);
+        const retenues = dates.filter((iso) => choisis.has(midi(iso).getDay()));
+        if (dates.length > 31) return refuser('Choisissez une période de 31 jours au plus.');
+        if (a.saisie.value <= de.saisie.value) return refuser('L’heure de fin doit être après l’heure de début.');
+        if (retenues.length === 0) return refuser('Aucun jour ne correspond : vérifiez les dates et les jours cochés.');
+        erreur.replaceChildren();
+        return pendant(valider, async () => {
+          let ajoutes = 0;
+          try {
+            for (const iso of retenues) {
+              ajoutes += (await api('/creneaux/ouvrir', { methode: 'POST', corps: { debut: `${iso}T${de.saisie.value}`, fin: `${iso}T${a.saisie.value}` } })).ajoutes;
+            }
+            fermer();
+            notifier(ajoutes === 0 ? 'Ces créneaux étaient déjà ouverts.' : `${ajoutes} créneaux de 30 minutes ouverts.`);
+            naviguer();
+          } catch (err) { refuser(ajoutes > 0 ? `${err.message} ${ajoutes} créneaux ont déjà été ouverts.` : err.message); }
+        });
+      },
     },
-  }, imageIcone(GICONES.plus, 'icone-petit'), 'Nouvelle prestation');
-
-  vueCourante(cadreGarage('prestations', [
-    enTeteGarage('Prestations proposées', 'Durée multiple de 30 min · Prix en MAD, 0 minimum', nouvelle),
-    el('div', { className: 'grille-deux' }, tableauPrestations(), el('div', { className: 'colonne-droite' }, formulairePrestation(actuelle))),
-  ]));
-}
-
-// ---------- 08 Planning ----------
-
-function caseCreneau(indexJour, indexCreneau, creneau) {
-  const classe = `case case-${creneau.etat}`;
-  if (creneau.etat === 'libre') {
-    return el('button', { type: 'button', className: classe, title: 'Passer en pause', onclick: () => basculer(indexJour, indexCreneau, 'pause') }, 'Libre');
-  }
-  if (creneau.etat === 'pause') {
-    return el('button', { type: 'button', className: classe, title: 'Rouvrir ce créneau', onclick: () => basculer(indexJour, indexCreneau, 'libre') }, creneau.libelle);
-  }
-  return el('div', { className: classe }, creneau.libelle);
-}
-
-function basculer(indexJour, indexCreneau, nouvelEtat) {
-  const creneau = planning[indexJour].creneaux[indexCreneau];
-  creneau.etat = nouvelEtat;
-  creneau.libelle = nouvelEtat === 'pause' ? 'Pause' : '';
-  vuePlanningGarage();
-}
-
-function vuePlanningGarage() {
-  const legende = el('div', { className: 'legende' },
-    el('span', {}, el('i', { className: 'pastille-couleur couleur-libre' }), 'Libre'),
-    el('span', {}, el('i', { className: 'pastille-couleur couleur-reserve' }), 'Réservé'),
-    el('span', {}, el('i', { className: 'pastille-couleur couleur-pause' }), 'Pause'));
-
-  const colonneHeures = el('div', { className: 'col-heures' },
-    el('div', { className: 'entete-jour', 'aria-hidden': 'true' }),
-    ...HEURES.map((h) => el('div', { className: 'heure' }, h)));
-
-  const colonnes = planning.map((j, ij) => el('div', { className: 'col-jour' },
-    el('div', { className: 'entete-jour' }, j.jour),
-    ...j.creneaux.map((c, ic) => caseCreneau(ij, ic, c))));
-
-  vueCourante(cadreGarage('planning', [
-    enTeteGarage('Planning de la semaine', 'Semaine du 14 au 19 décembre 2026 · créneaux de 30 min', legende),
-    el('div', { className: 'carte grille-planning' }, colonneHeures, ...colonnes),
-    el('p', { className: 'aide-discrete' }, 'Démo : cliquez sur un créneau libre pour le mettre en pause, puis de nouveau pour le rouvrir.'),
-  ]));
-}
-
-// ---------- Routage ----------
-
-function vueEspaceGarage(section) {
-  if (section === 'prestations') vuePrestationsGarage();
-  else if (section === 'planning') vuePlanningGarage();
-  else vueProfilGarage();
+      el('div', { className: 'champs egaux' }, du.bloc, au.bloc),
+      el('div', { className: 'champs egaux' }, de.bloc, a.bloc),
+      el('fieldset', { className: 'durees' }, el('legend', {}, 'Jours'), el('div', {}, jours)),
+      el('p', { className: 'petit gris' }, 'Pour garder une pause, ouvrez le matin puis l’après-midi séparément. Un créneau ouvert ne peut pas encore être refermé depuis le site.'),
+      erreur, valider);
+    return formulaire;
+  });
 }

@@ -9,6 +9,7 @@ const prestationsRouter = require('./routes/prestations');
 const creneauxRouter = require('./routes/creneaux');
 const rendezVousRouter = require('./routes/rendezvous');
 const { creerAuth } = require('./routes/auth');
+const sessionRouter = require('./routes/session');
 
 const app = express();
 // Derrière le proxy de Render, l'adresse réelle du client vient de X-Forwarded-For (limitation des tentatives).
@@ -20,6 +21,7 @@ app.use(cookieParser());
 app.use(express.static(path.join(__dirname, '..', '..', 'web')));
 
 app.use('/auth', creerAuth());
+app.use('/auth', sessionRouter);
 
 app.use('/garages', garagesRouter);
 app.use('/prestations', prestationsRouter);

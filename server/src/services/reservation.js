@@ -21,7 +21,7 @@ function nombreDeCreneaux(dureeMin) {
 // Prochains créneaux libres d'un garage après maintenant, pour proposer une alternative (T10.2).
 async function suggestionsLibres(client, garageId, nombreCreneaux, limite = 3) {
   const { rows } = await client.query(
-    `SELECT c.debut FROM creneau c
+    `SELECT to_char(c.debut, 'YYYY-MM-DD"T"HH24:MI') AS debut FROM creneau c
      WHERE c.garage_id = $1 AND c.statut = 'libre'
        AND c.debut > (now() AT TIME ZONE 'UTC')
        AND (SELECT count(*) FROM creneau s
@@ -30,7 +30,7 @@ async function suggestionsLibres(client, garageId, nombreCreneaux, limite = 3) {
      ORDER BY c.debut LIMIT $3`,
     [garageId, nombreCreneaux, limite]
   );
-  return rows.map((r) => r.debut.toISOString().slice(0, 16));
+  return rows.map((r) => r.debut);
 }
 
 // Réserve les créneaux consécutifs à partir de `debut` pour le rendez-vous `rdvId`.
