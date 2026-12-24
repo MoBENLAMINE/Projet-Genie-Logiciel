@@ -80,11 +80,21 @@ function chargerMapLibre() {
 
 // Adresse -> position avec Nominatim (OpenStreetMap). Une seule requête à la fois, espacée d'une seconde
 // (règle d'usage du service), et le résultat est gardé dans le navigateur.
-const CLE_GEO = 'garabat-geo-v2';
+const CLE_GEO = 'garabat-geo-v3';
 let fileGeo = Promise.resolve();
 
 function lireGeo() {
   try { return JSON.parse(localStorage.getItem(CLE_GEO)) || {}; } catch (_) { return {}; }
+}
+
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// Position [longitude, latitude], ou null si l'adresse est inconnue. Une panne du service lève une erreur, pour ne pas être gardée.
+async function chercherAdresse(requete) {
+  const reponse = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ma&accept-language=fr&q=${encodeURIComponent(requete)}`);
+  if (!reponse.ok) throw new Error(`Nominatim a répondu ${reponse.status}`);
+  const [resultat] = await reponse.json();
+  return resultat ? [Number(resultat.lon), Number(resultat.lat)] : null;
 }
 
 function geolocaliser(garage, toujoursUtile) {
@@ -94,16 +104,19 @@ function geolocaliser(garage, toujoursUtile) {
   const suivant = fileGeo.then(async () => {
     if (!toujoursUtile()) return null;
     try {
-      const reponse = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ma&accept-language=fr&q=${encodeURIComponent(requete)}`);
-      if (!reponse.ok) return null;
-      const [resultat] = await reponse.json();
-      const point = resultat ? [Number(resultat.lon), Number(resultat.lat)] : null;
+      // Nominatim ne connaît pas toujours le quartier : à défaut, on cherche la rue et la ville seules.
+      let point = await chercherAdresse(requete);
+      const rueSeule = `${garage.adresse.split(',')[0]}, ${garage.ville}, Maroc`;
+      if (!point && rueSeule !== requete) {
+        await pause(1100);
+        point = await chercherAdresse(rueSeule);
+      }
       try { localStorage.setItem(CLE_GEO, JSON.stringify({ ...lireGeo(), [requete]: point })); } catch (_) { /* stockage refusé */ }
       return point;
     } catch (_) {
       return null;
     } finally {
-      await new Promise((ok) => setTimeout(ok, 1100));
+      await pause(1100);
     }
   });
   fileGeo = suivant;
@@ -134,7 +147,8 @@ function creerCarte(garages, { prixDe, auChoix }) {
       if (retirer) return;
       carte = new maplibregl.Map({
         container: zone, style: STYLE_CARTE, center: CENTRE_RABAT, zoom: 11.6,
-        attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false, // Sur petit écran, un doigt fait défiler la page et deux doigts déplacent la carte.
+        attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false,
+        // Sur petit écran, un doigt fait défiler la page et deux doigts déplacent la carte.
         cooperativeGestures: matchMedia('(max-width: 980px)').matches,
         locale: {
           'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer sur la carte',
@@ -159,12 +173,12 @@ function creerCarte(garages, { prixDe, auChoix }) {
       const repere = el('button', { type: 'button', className: 'repere', 'aria-label': `${garage.nom}, ${prixDe(garage)}`, onclick: () => auChoix(garage.id) }, prixDe(garage));
       reperes.set(garage.id, new maplibregl.Marker({ element: repere }).setLngLat(position).addTo(carte));
       cadre.extend(position);
-      carte.fitBounds(cadre, { padding: 80, maxZoom: 14, duration: 400 });
+      carte.fitBounds(cadre, { padding: { top: 100, bottom: 100, left: 70, right: 70 }, maxZoom: 14, duration: 400 });
     }));
     if (retirer || introuvables === 0) return;
     legende.textContent = introuvables === 1
-      ? '1 garage n’est pas sur la carte : son adresse n’a pas été trouvée.'
-      : `${introuvables} garages ne sont pas sur la carte : leur adresse n’a pas été trouvée.`;
+      ? '1 garage n’est pas sur la carte : son adresse n’a pas pu être située.'
+      : `${introuvables} garages ne sont pas sur la carte : leur adresse n’a pas pu être située.`;
     legende.hidden = false;
   })();
 

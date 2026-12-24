@@ -15,7 +15,7 @@ INSERT INTO demo VALUES
     (2, 'Auto Souissi', 'Avenue Mohammed VI, Souissi', 'lundi au samedi, 8h30 à 18h'),
     (3, 'Mécanique Hassan', 'Avenue Hassan II, Hassan', 'lundi au samedi, 8h30 à 18h'),
     (4, 'Riad Freins', 'Avenue Annakhil, Hay Riad', 'lundi au samedi, 8h30 à 18h'),
-    (5, 'Garage de l''Océan', 'Avenue Al Moukaouama, Océan', 'lundi au samedi, 8h30 à 18h'),
+    (5, 'Garage de l''Océan', 'Avenue Abdelkrim Al Khattabi, Océan', 'lundi au samedi, 8h30 à 18h'),
     (6, 'Akkari Auto', 'Avenue Al Kifah, Akkari', 'lundi au samedi, 8h30 à 18h');
 
 INSERT INTO utilisateur (nom, email, mot_de_passe, role)
