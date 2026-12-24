@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/garages", "destination": "https://API_A_REMPLACER.onrender.com/garages" },
+    { "source": "/garages/:path*", "destination": "https://API_A_REMPLACER.onrender.com/garages/:path*" },
+    { "source": "/prestations", "destination": "https://API_A_REMPLACER.onrender.com/prestations" },
+    { "source": "/prestations/:path*", "destination": "https://API_A_REMPLACER.onrender.com/prestations/:path*" },
+    { "source": "/creneaux", "destination": "https://API_A_REMPLACER.onrender.com/creneaux" },
+    { "source": "/creneaux/:path*", "destination": "https://API_A_REMPLACER.onrender.com/creneaux/:path*" },
+    { "source": "/rendez-vous", "destination": "https://API_A_REMPLACER.onrender.com/rendez-vous" },
+    { "source": "/rendez-vous/:path*", "destination": "https://API_A_REMPLACER.onrender.com/rendez-vous/:path*" }
+  ]
+}
