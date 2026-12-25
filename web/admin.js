@@ -12,18 +12,18 @@ let garageAdmin = null; // identifiant du garage affiché dans la fiche
 
 async function vueAdmin() {
   const vue = nouvelleVue();
-  if (!session) { location.replace(lienConnexion()); return; }
+  if (!session) { location.replace('#/admin/connexion'); return; }
   if (session.role !== 'administrateur') {
-    vueCourante(el('div', { className: 'page' }, etatVide('Espace réservé à l’administrateur', 'Ce compte n’a pas accès à la validation des garages.', bouton('Trouver un garage', { href: '#/recherche' }))), { titre: 'Garages à valider' });
+    cadreAdmin(el('div', { className: 'page' }, etatVide('Espace réservé à l’administrateur', 'Ce compte n’a pas accès à la validation des garages.', bouton('Se déconnecter', { onclick: deconnecter }))));
     return;
   }
-  vueCourante(chargement('Chargement des garages…'), { titre: 'Garages à valider', page: 'admin' });
+  cadreAdmin(chargement('Chargement des garages…'));
   try {
     garagesAdmin = await api('/admin/garages');
   } catch (err) {
     if (estPerimee(vue)) return;
-    if (err.statut === 401) { session = null; location.replace(lienConnexion()); return; }
-    vueCourante(el('div', { className: 'page' }, alerte(err.message)), { titre: 'Garages à valider' });
+    if (err.statut === 401) { session = null; location.replace('#/admin/connexion'); return; }
+    cadreAdmin(el('div', { className: 'page' }, alerte(err.message)));
     return;
   }
   if (estPerimee(vue)) return;
@@ -58,10 +58,22 @@ function dessinerAdmin() {
     ? ficheAdmin(choisi)
     : etatVide('Choisissez un garage', 'Sélectionnez un garage dans la liste pour voir sa fiche.');
 
-  vueCourante(el('div', { className: 'page admin' },
+  cadreAdmin(el('div', { className: 'page admin' },
     el('div', { className: 'admin-entete' }, el('h1', {}, 'Garages à valider'), onglets),
-    el('div', { className: 'admin-grille' }, colonne, fiche)),
-    { titre: 'Garages à valider', page: 'admin' });
+    el('div', { className: 'admin-grille' }, colonne, fiche)));
+}
+
+// Espace administrateur séparé de celui des clients : barre latérale comme l'espace garagiste.
+function cadreAdmin(contenu) {
+  const menu = el('aside', { className: 'menu-garage' },
+    logo(),
+    el('nav', { 'aria-label': 'Espace administrateur' },
+      el('a', { href: '#/admin/garages', 'aria-current': 'page' }, icone('store'), 'Garages à valider')),
+    el('div', { className: 'menu-pied' }, avatar(),
+      el('div', { className: 'grandit' }, el('b', { className: 'petit' }, session.nom), el('p', { className: 'petit gris' }, 'Administration')),
+      el('button', { type: 'button', className: 'carre nu', 'aria-label': 'Se déconnecter', onclick: deconnecter }, icone('log-out'))));
+  vueCourante(el('div', { className: 'espace-garage' }, menu, el('div', { className: 'contenu-garage' }, contenu)),
+    { titre: 'Garages à valider', cadre: 'garage', page: 'admin' });
 }
 
 function ficheAdmin(g) {
@@ -87,7 +99,7 @@ async function changerStatutAdmin(g, statut) {
     notifier(statut === 'valide' ? `${g.nom} est validé et visible par les clients.` : `${g.nom} est refusé.`);
     dessinerAdmin();
   } catch (err) {
-    if (err.statut === 401) { session = null; location.replace(lienConnexion()); return; }
+    if (err.statut === 401) { session = null; location.replace('#/admin/connexion'); return; }
     notifier(err.message, true);
   }
 }
