@@ -41,6 +41,14 @@
     {
       "source": "/rendez-vous/:path*",
       "destination": "https://garabat-api.vercel.app/rendez-vous/:path*"
+    },
+    {
+      "source": "/admin",
+      "destination": "https://garabat-api.vercel.app/admin"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "https://garabat-api.vercel.app/admin/:path*"
     }
   ]
 }
