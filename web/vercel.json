@@ -4,43 +4,43 @@
   "rewrites": [
     {
       "source": "/auth",
-      "destination": "https://API_A_REMPLACER.onrender.com/auth"
+      "destination": "https://garabat-api.vercel.app/auth"
     },
     {
       "source": "/auth/:path*",
-      "destination": "https://API_A_REMPLACER.onrender.com/auth/:path*"
+      "destination": "https://garabat-api.vercel.app/auth/:path*"
     },
     {
       "source": "/garages",
-      "destination": "https://API_A_REMPLACER.onrender.com/garages"
+      "destination": "https://garabat-api.vercel.app/garages"
     },
     {
       "source": "/garages/:path*",
-      "destination": "https://API_A_REMPLACER.onrender.com/garages/:path*"
+      "destination": "https://garabat-api.vercel.app/garages/:path*"
     },
     {
       "source": "/prestations",
-      "destination": "https://API_A_REMPLACER.onrender.com/prestations"
+      "destination": "https://garabat-api.vercel.app/prestations"
     },
     {
       "source": "/prestations/:path*",
-      "destination": "https://API_A_REMPLACER.onrender.com/prestations/:path*"
+      "destination": "https://garabat-api.vercel.app/prestations/:path*"
     },
     {
       "source": "/creneaux",
-      "destination": "https://API_A_REMPLACER.onrender.com/creneaux"
+      "destination": "https://garabat-api.vercel.app/creneaux"
     },
     {
       "source": "/creneaux/:path*",
-      "destination": "https://API_A_REMPLACER.onrender.com/creneaux/:path*"
+      "destination": "https://garabat-api.vercel.app/creneaux/:path*"
     },
     {
       "source": "/rendez-vous",
-      "destination": "https://API_A_REMPLACER.onrender.com/rendez-vous"
+      "destination": "https://garabat-api.vercel.app/rendez-vous"
     },
     {
       "source": "/rendez-vous/:path*",
-      "destination": "https://API_A_REMPLACER.onrender.com/rendez-vous/:path*"
+      "destination": "https://garabat-api.vercel.app/rendez-vous/:path*"
     }
   ]
 }
