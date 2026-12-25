@@ -58,13 +58,15 @@ async function vueProfil(vue) {
   const ville = champ('Ville', { value: g.ville || DEFAULT_VILLE, required: true, maxlength: 100 });
   const horaires = champ('Horaires', { value: g.horaires || '', required: true, maxlength: 255, placeholder: 'Lundi au samedi, 8 h 30 à 18 h', aide: 'Texte affiché aux clients. Les heures réservables s’ouvrent dans le planning.' });
   const erreur = el('div', {});
-  const enregistrer = bouton(monGarage ? 'Enregistrer' : 'Créer mon garage', { type: 'submit', form: 'form-profil' });
+  const texteEnvoi = monGarage ? 'Enregistrer' : 'Créer mon garage';
+  const enregistrer = bouton(texteEnvoi, { type: 'submit', form: 'form-profil', className: 'btn plein grand-ecran' });
+  const enregistrerEnBas = bouton(texteEnvoi, { type: 'submit', className: 'btn plein grand petit-ecran' });
   const formulaire = el('form', {
     id: 'form-profil', className: 'formulaire',
     onsubmit: (e) => {
       e.preventDefault();
       erreur.replaceChildren();
-      pendant(enregistrer, async () => {
+      pendant(e.submitter || enregistrer, async () => {
         try {
           await api('/garages/moi', { methode: 'PUT', corps: {
             nom: nom.saisie.value, telephone: telephone.saisie.value, adresse: adresse.saisie.value, ville: ville.saisie.value, horaires: horaires.saisie.value,
@@ -74,7 +76,7 @@ async function vueProfil(vue) {
         } catch (err) { erreur.replaceChildren(alerte(err.message)); }
       });
     },
-  }, el('div', { className: 'champs' }, nom.bloc, telephone.bloc), el('div', { className: 'champs' }, adresse.bloc, ville.bloc), horaires.bloc, erreur);
+  }, el('div', { className: 'champs' }, nom.bloc, telephone.bloc), el('div', { className: 'champs' }, adresse.bloc, ville.bloc), horaires.bloc, erreur, enregistrerEnBas);
 
   const rdvs = rendezVousDu(semaine);
   const chiffre = (valeur, texte) => el('div', {}, el('b', { className: 'h3' }, valeur), el('p', { className: 'petit gris' }, texte));
@@ -109,7 +111,11 @@ async function vuePrestations(vue) {
   }
   const dessiner = () => {
     const actuelle = liste.find((p) => p.id === prestationChoisie);
-    const choisir = (id) => () => { prestationChoisie = id; dessiner(); $('.editeur select').focus(); };
+    const choisir = (id) => () => { prestationChoisie = id; dessiner(); 
+      // Sur téléphone, le formulaire s'ouvre dans une fenêtre, au lieu d'être loin sous la liste.
+      if (petitEcran()) ouvrirEditeur(liste.find((p) => p.id === id));
+      else $('.editeur select').focus();
+    };
     const enLigne = monGarage.statut === 'valide';
     cadreGarage('prestations', [
       el('div', { className: 'rangee' },
@@ -117,7 +123,7 @@ async function vuePrestations(vue) {
         bouton('Ajouter une prestation', { icone: 'plus', onclick: choisir('nouvelle') })),
       el('div', { className: 'grille-prestations' },
         el('div', { className: 'lignes-prestations' },
-          liste.length === 0 && el('p', { className: 'gris' }, 'Aucune prestation pour le moment. Ajoutez la première avec le formulaire.'),
+          liste.length === 0 && el('p', { className: 'gris' }, 'Aucune prestation pour le moment. Ajoutez la première.'),
           liste.map((p) => el('button', { type: 'button', className: 'ligne-prestation', 'aria-pressed': String(p.id === prestationChoisie), onclick: choisir(p.id) },
             icone(PRESTATIONS[p.type].icone, 24), el('b', { className: 'grandit' }, PRESTATIONS[p.type].nom), el('span', {}, `${p.duree_min} min`), el('b', {}, formaterMAD(p.prix_mad)),
             pastille(enLigne ? 'En ligne' : 'En attente', enLigne ? '' : 'ambre'))),
@@ -127,6 +133,9 @@ async function vuePrestations(vue) {
   };
   dessiner();
 }
+
+const titreEditeur = (p) => (p ? PRESTATIONS[p.type].nom : 'Nouvelle prestation');
+const ouvrirEditeur = (p) => ouvrirFenetre(titreEditeur(p), () => editeurPrestation(p));
 
 function editeurPrestation(p) {
   const type = champ('Type', { options: Object.entries(PRESTATIONS).map(([v, x]) => [v, x.nom]), value: p ? p.type : 'vidange' });
@@ -152,7 +161,7 @@ function editeurPrestation(p) {
       });
     },
   },
-    el('h2', { className: 'h3' }, p ? PRESTATIONS[p.type].nom : 'Nouvelle prestation'),
+    el('h2', { className: 'h3' }, titreEditeur(p)),
     type.bloc,
     el('fieldset', { className: 'durees' }, el('legend', {}, 'Durée'),
       el('div', {}, durees.map((d) => el('label', {}, el('input', { type: 'radio', name: 'duree', value: d, checked: d === (p ? p.duree_min : 60) }), el('span', {}, d)))),
@@ -233,8 +242,53 @@ async function vuePlanning(vue) {
       el('div', { className: 'legende' }, legende('confirme', 'Confirmé'), legende('a_confirmer', 'À confirmer'), legende('libre', 'Libre'), legende('ferme', 'Fermé')),
       bouton('Ouvrir des créneaux', { icone: 'plus', onclick: () => ouvrirCreneaux(lundi) })),
     creneaux.length === 0 && el('p', { className: 'info' }, icone('info'), 'Aucun créneau ouvert cette semaine : les clients ne peuvent pas réserver.'),
+    planningDuJour(lundi, jours, creneaux, rdvs),
     el('div', { className: 'planning-cadre', tabindex: 0, role: 'region', 'aria-label': 'Planning de la semaine' }, grille),
   ]);
+}
+
+// Sur téléphone, sept colonnes ne tiennent pas : on choisit un jour, puis on lit sa journée de haut en bas.
+let jourPlanning = null;
+
+function planningDuJour(lundi, jours, creneaux, rdvs) {
+  if (!jours.includes(jourPlanning)) {
+    jourPlanning = [aujourdhui(), rdvs[0] && dateDe(rdvs[0].debut)].find((iso) => jours.includes(iso)) || lundi;
+  }
+  const zone = el('div', { className: 'planning-telephone' });
+  const nombre = (n) => (n === 0 ? 'aucun rendez-vous' : `${n} rendez-vous`);
+
+  function dessiner() {
+    const choixJours = el('div', { className: 'jours-planning' }, jours.map((iso) => {
+      const n = rdvs.filter((r) => dateDe(r.debut) === iso).length;
+      return el('button', {
+        type: 'button', className: 'jour', 'aria-pressed': String(iso === jourPlanning), 'aria-label': `${dateLongue(iso)}, ${nombre(n)}`,
+        onclick: () => { jourPlanning = iso; dessiner(); $('.jours-planning [aria-pressed="true"]').focus(); },
+      }, el('span', {}, majuscule(dateFr(iso, { weekday: 'short' }))), el('b', {}, midi(iso).getDate()), el('i', { className: n > 0 ? 'occupe' : '' }));
+    }));
+
+    // Les demi-heures voisines de même statut forment un seul bloc ; un rendez-vous est toujours un bloc à part.
+    const blocs = [];
+    for (const c of creneaux.filter((x) => dateDe(x.debut) === jourPlanning)) {
+      const dernier = blocs[blocs.length - 1];
+      const suite = dernier && dernier.fin === c.debut && dernier.statut === c.statut && dernier.rdv === c.rendez_vous_id;
+      if (suite) dernier.fin = avancerMinutes(c.debut, 30);
+      else blocs.push({ debut: c.debut, fin: avancerMinutes(c.debut, 30), statut: c.statut, rdv: c.rendez_vous_id });
+    }
+    const horaire = (b) => el('span', { className: 'bloc-heures' }, el('b', {}, heureDe(b.debut)), el('small', {}, heureDe(b.fin)));
+    const ligne = (b) => {
+      const r = b.statut === 'reserve' && rdvs.find((x) => x.id === b.rdv);
+      if (!r) return el('li', { className: `bloc ${b.statut}` }, horaire(b), b.statut === 'libre' ? 'Libre' : 'Fermé');
+      return el('li', {}, el('button', { type: 'button', className: `bloc rendez-vous ${r.etat || ''}`, onclick: () => ouvrirRendezVous(r) },
+        horaire(b), el('span', { className: 'grandit' }, el('b', {}, PRESTATIONS[r.prestation]?.nom || 'Rendez-vous'), el('small', {}, r.client || 'Client')),
+        r.etat && pastille(...ETATS_RDV[r.etat])));
+    };
+    const duJour = rdvs.filter((r) => dateDe(r.debut) === jourPlanning);
+    zone.replaceChildren(choixJours,
+      el('div', { className: 'rangee' }, el('h2', { className: 'h4' }, majuscule(dateLongue(jourPlanning))), el('p', { className: 'petit gris' }, majuscule(nombre(duJour.length)))),
+      blocs.length > 0 ? el('ul', { className: 'blocs' }, blocs.map(ligne)) : el('p', { className: 'jour-ferme gris' }, 'Aucun créneau ouvert ce jour-là.'));
+  }
+  dessiner();
+  return zone;
 }
 
 function ouvrirRendezVous(r) {
