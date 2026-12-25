@@ -10,6 +10,7 @@ const creneauxRouter = require('./routes/creneaux');
 const rendezVousRouter = require('./routes/rendezvous');
 const { creerAuth } = require('./routes/auth');
 const sessionRouter = require('./routes/session');
+const adminRouter = require('./routes/admin');
 
 const app = express();
 // Derrière le proxy de Render, l'adresse réelle du client vient de X-Forwarded-For (limitation des tentatives).
@@ -27,6 +28,7 @@ app.use('/garages', garagesRouter);
 app.use('/prestations', prestationsRouter);
 app.use('/creneaux', creneauxRouter);
 app.use('/rendez-vous', rendezVousRouter);
+app.use('/admin', adminRouter);
 
 // Gestion d'erreur générique : on ne renvoie jamais le détail technique au client.
 // eslint-disable-next-line no-unused-vars
