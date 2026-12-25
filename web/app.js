@@ -12,6 +12,7 @@ const ROUTES = [
   [/^#\/inscription$/, vueInscription, 'compte'],
   [/^#\/compte$/, vueCompte, 'compte'],
   [/^#\/garagiste\/(profil|prestations|planning)$/, vueEspaceGarage, 'garage'],
+  [/^#\/admin\/garages$/, vueAdmin, 'admin'],
 ];
 
 function dessinerNavigation(section) {
@@ -21,6 +22,7 @@ function dessinerNavigation(section) {
   if (garage) liens.push(lienNav('Mon espace garage', '#/garagiste/planning', 'garage'));
   else if (session) liens.push(lienNav('Mes rendez-vous', '#/rendez-vous', 'rendez-vous'));
   else liens.push(lienNav('Vous êtes garagiste ?', '#/inscription?role=garage'));
+  if (session?.role === 'administrateur') liens.splice(0, liens.length, lienNav('Garages à valider', '#/admin/garages', 'admin'));
 
   const menu = el('div', { id: 'menu', className: 'menu-flottant', popover: 'auto', onclick: () => menu.hidePopover() },
     liens.map((l) => l.cloneNode(true)),
@@ -39,7 +41,9 @@ function dessinerNavigation(section) {
   const onglet = (texte, nom, href, cle) => el('a', { href, 'aria-current': cle === section ? 'page' : null }, icone(nom, 24), texte);
   $('#onglets').replaceChildren(
     onglet('Rechercher', 'search', section === 'accueil' ? '#/' : '#/recherche', section === 'accueil' ? 'accueil' : 'recherche'),
-    garage ? onglet('Mon garage', 'store', '#/garagiste/planning', 'garage') : onglet('Rendez-vous', 'calendar', '#/rendez-vous', 'rendez-vous'),
+    garage ? onglet('Mon garage', 'store', '#/garagiste/planning', 'garage')
+      : session?.role === 'administrateur' ? onglet('Garages', 'store', '#/admin/garages', 'admin')
+      : onglet('Rendez-vous', 'calendar', '#/rendez-vous', 'rendez-vous'),
     onglet('Compte', 'user', session ? '#/compte' : '#/connexion', 'compte'));
 }
 

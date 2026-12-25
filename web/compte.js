@@ -31,7 +31,7 @@ function vueConnexion() {
   const mdp = champ('Mot de passe', { type: 'password', name: 'mot_de_passe', autocomplete: 'current-password', required: true });
   const erreur = el('div', {});
   const valider = bouton('Se connecter', { grand: true, type: 'submit' });
-  cadreCompte({ photo: 'oudaias', question: 'Pas encore de compte ?', action: 'Créer un compte', href: lien('#/inscription', { retour }) },
+  cadreCompte({ photo: 'oudaias', question: 'Pas encore de compte ?', action: 'Créer un compte', href: lien('#/inscription', { retour }) },
     el('form', {
       className: 'formulaire etroit',
       onsubmit: (e) => {
@@ -85,7 +85,7 @@ function vueInscription() {
       choixRole('garage', 'wrench', 'Je suis garagiste', 'Je propose mes services.')),
     nom.bloc, email.bloc, mdp.bloc, erreur, valider,
     el('p', { className: 'petit gris' }, 'Garagistes : votre garage apparaît dans la recherche une fois votre dossier validé.'));
-  cadreCompte({ photo: 'comptoir', question: 'Déjà inscrit ?', action: 'Se connecter', href: lien('#/connexion', { retour }) }, formulaire, 'Créer un compte');
+  cadreCompte({ photo: 'comptoir', question: 'Déjà inscrit ?', action: 'Se connecter', href: lien('#/connexion', { retour }) }, formulaire, 'Créer un compte');
 }
 
 async function deconnecter() {

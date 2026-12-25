@@ -76,7 +76,7 @@ async function vueAccueil() {
     el('section', { className: 'hero' },
       el('h1', {}, 'Le bon garage à Rabat, ', el('br'), 'réservé en deux minutes'),
       barreRecherche({ grande: true, villes, ville, prestation: 'vidange', date: demain() }),
-      el('p', {}, `Paiement sur place. ${DELAI_ANNULATION}.`)),
+      el('p', {}, el('span', {}, 'Paiement sur place.'), ' ', el('span', {}, `${DELAI_ANNULATION}.`))),
     erreur && el('div', { className: 'section' }, alerte(erreur.message)),
     el('section', { className: 'section' },
       el('h2', {}, 'De quoi votre voiture a-t-elle besoin ?'),
@@ -218,7 +218,7 @@ async function vueRecherche() {
       const ouvert = entete.classList.toggle('ouvert');
       resume.lastChild.setAttribute('aria-expanded', String(ouvert));
     } },
-      el('span', {}, el('b', {}, `${nom} à ${ville}`), el('small', {}, majuscule(dateLongue(date)))), icone('pencil')));
+      el('span', {}, el('b', {}, `${nom} à ${ville}`), el('small', {}, majuscule(dateLongue(date)))), icone('sliders')));
 
   let seulementLibres = false;
   let tri = 'prix';
@@ -245,7 +245,7 @@ async function vueRecherche() {
     for (const [autre, carte] of cartes) carte.classList.toggle('actif', autre === id);
     plan.surligner(id);
   };
-  const plan = creerCarte(resultats.map((r) => r.garage), {
+  const plan = creerCarte([...resultats].sort(TRIS.prix[1]).map((r) => r.garage), {
     prixDe: (g) => formaterMAD(g.prestations.find((p) => p.type === prestation).prix_mad),
     auChoix: (id) => {
       activer(id);
@@ -263,6 +263,7 @@ async function vueRecherche() {
       ? `Aucun garage libre ${jourSemaine(date)}`
       : `${libres} garage${libres > 1 ? 's' : ''} libre${libres > 1 ? 's' : ''} ${jourSemaine(date)}`;
     liste.replaceChildren(...visibles.map((r) => cartes.get(r.garage.id)));
+    if (petitEcran() && visibles.length > 0) activer(visibles[0].garage.id);
     if (visibles.length === 0) liste.append(el('p', { className: 'gris' }, 'Essayez une autre date, ou retirez le filtre pour voir tous les garages.'));
     if (trouves.length > MAX_RESULTATS) liste.append(el('p', { className: 'petit gris' }, `Les ${MAX_RESULTATS} premiers garages sur ${trouves.length} sont affichés.`));
   }
@@ -600,9 +601,15 @@ async function vueMesRendezVous() {
         el('p', { className: 'gris' }, `${r.garage}, ${r.adresse}, ${r.ville}`),
         el('p', { className: 'gris' }, `${r.duree_min} min, ${formaterMAD(r.prix_mad)} à payer sur place`)),
       el('div', { className: 'boutons' }, actions(r, true))));
+  // Sur téléphone, les boutons d'une ligne s'ouvrent avec la flèche.
+  const deplier = () => el('button', {
+    type: 'button', className: 'carre nu rdv-deplier', 'aria-label': 'Modifier ou annuler', 'aria-expanded': 'false',
+    onclick: (e) => e.currentTarget.setAttribute('aria-expanded', String(e.currentTarget.closest('.rdv').classList.toggle('ouvert'))),
+  }, icone('chevron-down'));
   const ligne = (r) => el('article', { className: 'rdv' },
     plaque(r.debut),
-    el('div', { className: 'grandit' }, el('b', {}, PRESTATIONS[r.prestation].nom), el('p', { className: 'petit gris' }, `${r.garage}, ${r.adresse}`)),
+    el('div', { className: 'grandit' }, el('b', {}, PRESTATIONS[r.prestation].nom), el('p', { className: 'petit gris' }, r.garage, el('span', { className: 'rdv-adresse' }, `, ${r.adresse}`))),
+    choisi === 'avenir' && deplier(),
     etiquette(r), el('b', { className: 'rdv-prix' }, formaterMAD(r.prix_mad)),
     choisi === 'avenir' && el('div', { className: 'boutons' }, actions(r, false)));
 

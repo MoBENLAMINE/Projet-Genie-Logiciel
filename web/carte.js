@@ -140,18 +140,38 @@ function creerCarte(garages, { prixDe, auChoix }) {
   const bloc = el('section', { className: 'carte', 'aria-label': 'Carte des garages' }, zone, legende);
   const reperes = new Map();
   let retirer = false;
+  let carte = null;
+  let actif = null;
+
+  // Quand deux prix se chevauchent, un seul reste écrit : celui du garage choisi, sinon le premier de « garages ».
+  // L'autre devient un point, toujours cliquable. Le calcul est refait après chaque déplacement ou zoom.
+  function degager() {
+    if (!carte) return;
+    const occupes = [];
+    const ordre = garages.map((g) => g.id).filter((id) => reperes.has(id)).sort((a, b) => (b === actif) - (a === actif));
+    for (const id of ordre) {
+      const noeud = reperes.get(id).getElement();
+      const { x, y } = carte.project(reperes.get(id).getLngLat());
+      const cadre = () => ({ x, y, l: noeud.offsetWidth / 2 + 3, h: noeud.offsetHeight / 2 + 3 });
+      noeud.classList.remove('reduit');
+      const place = cadre();
+      noeud.classList.toggle('reduit', occupes.some((o) => Math.abs(o.x - x) < o.l + place.l && Math.abs(o.y - y) < o.h + place.h));
+      occupes.push(cadre());
+    }
+  }
 
   const surligner = (id) => {
+    actif = id;
     for (const [autre, repere] of reperes) {
       repere.getElement().classList.toggle('actif', autre === id);
     }
+    degager();
   };
   const indisponible = () => {
     zone.replaceChildren(el('p', { className: 'carte-indisponible' }, 'La carte ne s’affiche pas pour le moment. La liste des garages reste complète.'));
   };
 
   (async () => {
-    let carte;
     try {
       await chargerMapLibre();
       if (retirer) return;
@@ -172,6 +192,7 @@ function creerCarte(garages, { prixDe, auChoix }) {
       return;
     }
     carte.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    carte.on('moveend', degager);
     bloc.detruire = () => { retirer = true; carte.remove(); };
 
     const cadre = new maplibregl.LngLatBounds();
@@ -180,10 +201,13 @@ function creerCarte(garages, { prixDe, auChoix }) {
       const position = await geolocaliser(garage, () => !retirer);
       if (retirer) return;
       if (!position) { introuvables += 1; return; }
-      const repere = el('button', { type: 'button', className: 'repere', 'aria-label': `${garage.nom}, ${prixDe(garage)}`, onclick: () => auChoix(garage.id) }, prixDe(garage));
+      const repere = el('button', { type: 'button', className: `repere${garage.id === actif ? ' actif' : ''}`, 'aria-label': `${garage.nom}, ${prixDe(garage)}`, onclick: () => auChoix(garage.id) }, prixDe(garage));
       reperes.set(garage.id, new maplibregl.Marker({ element: repere }).setLngLat(position).addTo(carte));
       cadre.extend(position);
-      carte.fitBounds(cadre, { padding: { top: 100, bottom: 100, left: 70, right: 70 }, maxZoom: 14, duration: 400 });
+      degager();
+      // Sur téléphone, la barre de recherche couvre le haut de la carte et la liste en couvre le bas.
+      const padding = petitEcran() ? { top: 98, bottom: 72, left: 52, right: 52 } : { top: 100, bottom: 100, left: 70, right: 70 };
+      carte.fitBounds(cadre, { padding, maxZoom: 14, duration: 400 });
     }));
     if (retirer || introuvables === 0) return;
     legende.textContent = introuvables === 1
