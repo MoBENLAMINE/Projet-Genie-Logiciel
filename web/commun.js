@@ -22,6 +22,9 @@ class ErreurApi extends Error {
   }
 }
 
+// Même limite que les styles « Mobile » de styles.css.
+const petitEcran = () => matchMedia('(max-width: 760px)').matches;
+
 // ---------- DOM ----------
 
 const $ = (selecteur) => document.querySelector(selecteur);
