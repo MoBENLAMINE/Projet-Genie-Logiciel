@@ -658,3 +658,6 @@ div.nav-compte { gap: 8px; }
   .admin-grille { grid-template-columns: 1fr; gap: 24px; }
   .admin-fiche .boutons .btn { flex: 1 1 100%; }
 }
+
+/* Accès administrateur depuis la page de connexion */
+.admin-acces { display: grid; gap: 8px; justify-items: start; margin-top: 8px; }

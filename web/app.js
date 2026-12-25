@@ -12,6 +12,7 @@ const ROUTES = [
   [/^#\/inscription$/, vueInscription, 'compte'],
   [/^#\/compte$/, vueCompte, 'compte'],
   [/^#\/garagiste\/(profil|prestations|planning)$/, vueEspaceGarage, 'garage'],
+  [/^#\/admin\/connexion$/, vueConnexionAdmin, 'compte'],
   [/^#\/admin\/garages$/, vueAdmin, 'admin'],
 ];
 

@@ -47,7 +47,42 @@ function vueConnexion() {
     },
       el('div', {}, el('h1', { className: 'h2' }, 'Content de vous revoir'),
         el('p', { className: 'gris' }, pourReserver ? 'Connectez-vous pour confirmer votre rendez-vous. Votre choix est gardé.' : 'Connectez-vous pour retrouver vos rendez-vous.')),
-      email.bloc, mdp.bloc, erreur, valider), 'Se connecter');
+      email.bloc, mdp.bloc, erreur, valider,
+      el('div', { className: 'admin-acces' }, el('p', { className: 'petit gris' }, 'Vous gérez Garabat ?'),
+        bouton('Entrer comme administrateur', { genre: 'clair', href: '#/admin/connexion' }))), 'Se connecter');
+}
+
+// Connexion de l'administrateur : e-mail et mot de passe, puis vérification du rôle par l'API.
+async function connecterAdmin(email, motDePasse) {
+  await api('/auth/connexion-administrateur', { methode: 'POST', corps: { email, mot_de_passe: motDePasse } });
+  await chargerSession();
+  if (!session) throw new ErreurApi(0, { erreur: 'La connexion n’a pas été gardée. Autorisez les cookies pour ce site puis réessayez.' });
+}
+
+function vueConnexionAdmin() {
+  nouvelleVue();
+  if (session?.role === 'administrateur') { location.replace('#/admin/garages'); return; }
+  const email = champ('Adresse e-mail', { type: 'email', name: 'email', autocomplete: 'username', required: true });
+  const mdp = champ('Mot de passe', { type: 'password', name: 'mot_de_passe', autocomplete: 'current-password', required: true });
+  const erreur = el('div', {});
+  const valider = bouton('Se connecter', { grand: true, type: 'submit' });
+  cadreCompte({ photo: 'atelier', question: 'Vous êtes client ou garagiste ?', action: 'Connexion habituelle', href: '#/connexion' },
+    el('form', {
+      className: 'formulaire etroit',
+      onsubmit: (e) => {
+        e.preventDefault();
+        erreur.replaceChildren();
+        pendant(valider, async () => {
+          try {
+            await connecterAdmin(email.saisie.value.trim(), mdp.saisie.value);
+            location.replace('#/admin/garages');
+          } catch (err) { erreur.replaceChildren(alerte(err.message)); }
+        });
+      },
+    },
+      el('div', {}, el('h1', { className: 'h2' }, 'Espace administrateur'),
+        el('p', { className: 'gris' }, 'Réservé à l’équipe Garabat. Entrez l’adresse et le mot de passe du compte administrateur.')),
+      email.bloc, mdp.bloc, erreur, valider), 'Connexion administrateur');
 }
 
 function vueInscription() {
