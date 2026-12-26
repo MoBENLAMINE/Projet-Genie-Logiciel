@@ -27,7 +27,7 @@ function definirTransport(t) {
 async function envoyer({ a, sujet, texte }) {
   if (!transport) transport = creerTransport();
   const message = {
-    from: process.env.SMTP_FROM || 'Garage Rabat <ne-pas-repondre@garagerabat.local>',
+    from: process.env.SMTP_FROM || 'Garabat <ne-pas-repondre@garagerabat.local>',
     to: a,
     subject: sujet,
     text: texte,

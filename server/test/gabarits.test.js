@@ -13,17 +13,21 @@ const donnees = {
 };
 
 test('formaterDebut transforme AAAA-MM-JJTHH:MM en date et heure lisibles', () => {
-  assert.equal(formaterDebut('2027-01-10T10:30'), '2027-01-10 à 10:30');
+  assert.equal(formaterDebut('2027-01-10T10:30'), 'dimanche 10 janvier 2027 à 10:30');
+  assert.equal(formaterDebut('2026-12-29T14:00'), 'mardi 29 décembre 2026 à 14:00');
+  assert.equal(formaterDebut('2027-01-01T09:00'), 'vendredi 1er janvier 2027 à 09:00');
 });
 
 test('le gabarit de confirmation contient le garage, la prestation, la date et le nom du client', () => {
   const { sujet, texte } = gabaritConfirmation(donnees);
-  assert.equal(sujet, 'Confirmation de votre rendez-vous chez Garage Atlas');
+  assert.equal(sujet, 'Demande de rendez-vous enregistrée chez Garage Atlas');
   assert.match(texte, /^Bonjour Salma,/);
-  assert.match(texte, /Votre rendez-vous est confirmé\./);
+  assert.match(texte, /Le garage doit encore la confirmer\./);
+  assert.doesNotMatch(texte, /confirmé\.$/m);
+  assert.match(texte, /Garabat$/m);
   assert.match(texte, /Garage : Garage Atlas/);
   assert.match(texte, /Prestation : Vidange/);
-  assert.match(texte, /Date et heure : 2027-01-10 à 10:30/);
+  assert.match(texte, /Date et heure : dimanche 10 janvier 2027 à 10:30/);
 });
 
 test('le gabarit d annulation annonce l annulation et rappelle le délai de 2 heures', () => {
