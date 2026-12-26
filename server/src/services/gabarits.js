@@ -55,4 +55,20 @@ function gabaritAnnulation({ nomClient, nomGarage, prestation, debut }) {
   };
 }
 
-module.exports = { gabaritConfirmation, gabaritAnnulation, formaterDebut };
+// Envoyé quand le garage accepte la demande : c'est la confirmation effective.
+function gabaritRendezVousConfirme({ nomClient, nomGarage, prestation, debut }) {
+  return {
+    sujet: `Votre rendez-vous est confirmé chez ${nomGarage}`,
+    texte: [
+      `Bonjour ${nomClient},`,
+      '',
+      `${nomGarage} a confirmé votre rendez-vous.`,
+      `Garage : ${nomGarage}`,
+      `Prestation : ${prestation}`,
+      `Date et heure : ${formaterDebut(debut)}`,
+      pied(),
+    ].join('\n'),
+  };
+}
+
+module.exports = { gabaritConfirmation, gabaritAnnulation, gabaritRendezVousConfirme, formaterDebut };
