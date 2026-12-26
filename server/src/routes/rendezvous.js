@@ -211,4 +211,20 @@ router.get('/planning', verifierJeton, exigerRole('garage'), async (req, res, ne
   }
 });
 
+// GET /rendez-vous/a-confirmer : nombre de rendez-vous en attente de confirmation, à venir (tous les jours, pas seulement la semaine).
+router.get('/a-confirmer', verifierJeton, exigerRole('garage'), async (req, res, next) => {
+  try {
+    const garageId = await garageDuCompte(req.utilisateur.id);
+    if (!garageId) return res.json({ n: 0 });
+    const { rows } = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM rendez_vous r
+       WHERE r.garage_id = $1 AND r.etat = 'a_confirmer' AND r.debut::date >= CURRENT_DATE`,
+      [garageId]
+    );
+    return res.json({ n: rows[0].n });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 module.exports = router;

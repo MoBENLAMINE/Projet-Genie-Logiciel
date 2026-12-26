@@ -79,6 +79,7 @@ async function vueProfil(vue) {
   }, el('div', { className: 'champs' }, nom.bloc, telephone.bloc), el('div', { className: 'champs' }, adresse.bloc, ville.bloc), horaires.bloc, erreur, enregistrerEnBas);
 
   const rdvs = rendezVousDu(semaine);
+  const aConfirmer = monGarage ? (await api('/rendez-vous/a-confirmer')).n : 0;
   const chiffre = (valeur, texte) => el('div', {}, el('b', { className: 'h3' }, valeur), el('p', { className: 'petit gris' }, texte));
   const libres = semaine.filter((c) => c.statut === 'libre' && new Date(`${c.debut}:00`) > new Date()).length;
   const etape = (faite, texte) => el('li', { className: faite ? '' : 'attente' }, icone(faite ? 'check' : 'clock'), texte);
@@ -92,7 +93,7 @@ async function vueProfil(vue) {
     el('div', { className: 'grille-profil' },
       el('div', {}, formulaire,
         monGarage && el('div', { className: 'chiffres' }, chiffre(rdvs.length, 'rendez-vous cette semaine'),
-          chiffre(rdvs.filter((r) => r.etat === 'a_confirmer').length, 'à confirmer'), chiffre(libres, 'créneaux encore libres'))),
+          chiffre(aConfirmer, 'à confirmer'), chiffre(libres, 'créneaux encore libres'))),
       el('aside', { className: 'panneau' }, el('h2', { className: 'h4' }, 'Votre dossier'),
         el('ul', { className: 'etapes' }, etape(true, 'Compte créé'), etape(Boolean(monGarage), 'Profil rempli'),
           etape(statut === 'valide', statut === 'refuse' ? 'Dossier refusé par l’administrateur' : statut === 'valide' ? 'Garage validé par l’administrateur' : 'Validation par l’administrateur')),

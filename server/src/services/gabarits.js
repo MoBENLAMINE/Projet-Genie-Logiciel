@@ -4,10 +4,16 @@
 
 const { RESERVATION_MIN_HEURES } = require('./reservation');
 
-// 'AAAA-MM-JJTHH:MM' -> 'AAAA-MM-JJ à HH:MM'
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+// 'AAAA-MM-JJTHH:MM' -> 'mardi 29 décembre 2026 à 14:00' (calcul en UTC : aucun décalage de fuseau)
 function formaterDebut(debutIso) {
   const [date, heure] = String(debutIso).split('T');
-  return `${date} à ${heure}`;
+  const [annee, mois, jour] = date.split('-').map(Number);
+  const nomJour = JOURS[new Date(Date.UTC(annee, mois - 1, jour)).getUTCDay()];
+  const quantieme = jour === 1 ? '1er' : String(jour);
+  return `${nomJour} ${quantieme} ${MOIS[mois - 1]} ${annee} à ${heure}`;
 }
 
 function pied() {
@@ -15,17 +21,17 @@ function pied() {
     '',
     `Pour toute annulation ou tout changement, il faut agir au moins ${RESERVATION_MIN_HEURES} heures avant le rendez-vous.`,
     '',
-    'Garage Rabat',
+    'Garabat',
   ].join('\n');
 }
 
 function gabaritConfirmation({ nomClient, nomGarage, prestation, debut }) {
   return {
-    sujet: `Confirmation de votre rendez-vous chez ${nomGarage}`,
+    sujet: `Demande de rendez-vous enregistrée chez ${nomGarage}`,
     texte: [
       `Bonjour ${nomClient},`,
       '',
-      'Votre rendez-vous est confirmé.',
+      'Votre demande de rendez-vous a bien été enregistrée. Le garage doit encore la confirmer.',
       `Garage : ${nomGarage}`,
       `Prestation : ${prestation}`,
       `Date et heure : ${formaterDebut(debut)}`,

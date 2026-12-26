@@ -45,7 +45,7 @@ test('notifierRendezVous envoie le courriel de confirmation et journalise le suc
   assert.equal(ok, true);
   assert.equal(envois.length, 1);
   assert.equal(envois[0].to, 'client@test.com');
-  assert.match(envois[0].subject, /Confirmation/);
+  assert.match(envois[0].subject, /Demande de rendez-vous/);
   assert.equal(journal.length, 1);
   assert.match(journal[0][1], /"statut":"envoye"/);
 });
