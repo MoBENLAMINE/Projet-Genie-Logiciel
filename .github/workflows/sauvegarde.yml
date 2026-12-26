@@ -1,0 +1,56 @@
+name: Sauvegarde quotidienne de la base
+
+# Lance pg_dump chaque jour sur la base Neon et garde le fichier 30 jours.
+# Secret requis dans GitHub (Settings > Secrets and variables > Actions) :
+#   DATABASE_URL     : chaîne de connexion Neon (jamais écrite dans le dépôt)
+#   BACKUP_PASSPHRASE: phrase de chiffrement de la sauvegarde (dépôt public : le fichier doit être chiffré)
+
+on:
+  schedule:
+    - cron: "0 2 * * *"   # 02h00 UTC chaque jour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer le client PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Lancer la sauvegarde
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          chmod +x server/scripts/sauvegarde.sh
+          server/scripts/sauvegarde.sh "$RUNNER_TEMP/sauvegardes"
+
+      - name: Vérifier le fichier de sauvegarde
+        run: |
+          fichier=$(ls -t "$RUNNER_TEMP"/sauvegardes/*.dump | head -1)
+          test -s "$fichier"
+          pg_restore --list "$fichier" > /dev/null
+          echo "Sauvegarde valide : $fichier"
+
+      - name: Chiffrer la sauvegarde
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          fichier=$(ls -t "$RUNNER_TEMP"/sauvegardes/*.dump | head -1)
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in "$fichier" -out "$fichier.enc" -pass env:BACKUP_PASSPHRASE
+          rm "$fichier"
+          echo "Fichier chiffré : $fichier.enc"
+
+      - name: Conserver la sauvegarde chiffrée 30 jours
+        uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-garage-${{ github.run_id }}
+          path: ${{ runner.temp }}/sauvegardes/*.enc
+          retention-days: 30
