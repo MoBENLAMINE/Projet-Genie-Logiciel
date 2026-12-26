@@ -2,7 +2,8 @@ name: Sauvegarde quotidienne de la base
 
 # Lance pg_dump chaque jour sur la base Neon et garde le fichier 30 jours.
 # Secret requis dans GitHub (Settings > Secrets and variables > Actions) :
-#   DATABASE_URL : chaîne de connexion Neon (jamais écrite dans le dépôt)
+#   DATABASE_URL     : chaîne de connexion Neon (jamais écrite dans le dépôt)
+#   BACKUP_PASSPHRASE: phrase de chiffrement de la sauvegarde (dépôt public : le fichier doit être chiffré)
 
 on:
   schedule:
@@ -37,9 +38,19 @@ jobs:
           pg_restore --list "$fichier" > /dev/null
           echo "Sauvegarde valide : $fichier"
 
-      - name: Conserver la sauvegarde 30 jours
+      - name: Chiffrer la sauvegarde
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          fichier=$(ls -t "$RUNNER_TEMP"/sauvegardes/*.dump | head -1)
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in "$fichier" -out "$fichier.enc" -pass env:BACKUP_PASSPHRASE
+          rm "$fichier"
+          echo "Fichier chiffré : $fichier.enc"
+
+      - name: Conserver la sauvegarde chiffrée 30 jours
         uses: actions/upload-artifact@v4
         with:
           name: sauvegarde-garage-${{ github.run_id }}
-          path: ${{ runner.temp }}/sauvegardes/*.dump
+          path: ${{ runner.temp }}/sauvegardes/*.enc
           retention-days: 30
