@@ -3,7 +3,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { gabaritConfirmation, gabaritAnnulation, formaterDebut } = require('../src/services/gabarits');
+const { gabaritConfirmation, gabaritAnnulation, gabaritRendezVousConfirme, formaterDebut } = require('../src/services/gabarits');
 
 const donnees = {
   nomClient: 'Salma',
@@ -35,4 +35,13 @@ test('le gabarit d annulation annonce l annulation et rappelle le délai de 2 he
   assert.equal(sujet, 'Annulation de votre rendez-vous chez Garage Atlas');
   assert.match(texte, /Votre rendez-vous a été annulé\./);
   assert.match(texte, /au moins 2 heures avant/);
+});
+
+test('le gabarit de confirmation par le garage dit que le rendez-vous est confirmé', () => {
+  const { sujet, texte } = gabaritRendezVousConfirme(donnees);
+  assert.equal(sujet, 'Votre rendez-vous est confirmé chez Garage Atlas');
+  assert.match(texte, /^Bonjour Salma,/);
+  assert.match(texte, /Garage Atlas a confirmé votre rendez-vous\./);
+  assert.match(texte, /Date et heure : dimanche 10 janvier 2027 à 10:30/);
+  assert.match(texte, /Garabat$/m);
 });

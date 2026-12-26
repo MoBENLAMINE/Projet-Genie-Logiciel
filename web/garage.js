@@ -79,9 +79,8 @@ async function vueProfil(vue) {
   }, el('div', { className: 'champs' }, nom.bloc, telephone.bloc), el('div', { className: 'champs' }, adresse.bloc, ville.bloc), horaires.bloc, erreur, enregistrerEnBas);
 
   const rdvs = rendezVousDu(semaine);
-  const aConfirmer = monGarage ? (await api('/rendez-vous/a-confirmer')).n : 0;
+  const { n: aConfirmer, libres } = monGarage ? await api('/rendez-vous/a-confirmer') : { n: 0, libres: 0 };
   const chiffre = (valeur, texte) => el('div', {}, el('b', { className: 'h3' }, valeur), el('p', { className: 'petit gris' }, texte));
-  const libres = semaine.filter((c) => c.statut === 'libre' && new Date(`${c.debut}:00`) > new Date()).length;
   const etape = (faite, texte) => el('li', { className: faite ? '' : 'attente' }, icone(faite ? 'check' : 'clock'), texte);
   const { statut } = g;
 

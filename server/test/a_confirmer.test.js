@@ -60,6 +60,13 @@ async function ajouterRendezVous({ clientId, garageId, prestationId, decalageJou
   );
 }
 
+async function ajouterCreneau(garageId, decalageJours, statut, heure = '09:00') {
+  await pool.query(
+    `INSERT INTO creneau (garage_id, debut, statut) VALUES ($1, (CURRENT_DATE + $2::int) + $4::time, $3)`,
+    [garageId, decalageJours, statut, heure]
+  );
+}
+
 function cookiePour(id, role) {
   return `jeton=${jwt.sign({ sub: id, role }, process.env.JWT_SECRET, { expiresIn: '2h' })}`;
 }
@@ -88,7 +95,7 @@ test('compte les rendez-vous à venir en attente, y compris ceux de la semaine s
   await ajouterRendezVous({ clientId, garageId, prestationId, decalageJours: 7, etat: 'a_confirmer' });
   const r = await lire(cookiePour(garagiste, 'garage'));
   assert.equal(r.statut, 200);
-  assert.deepEqual(r.corps, { n: 2 });
+  assert.equal(r.corps.n, 2);
 });
 
 test('ne compte pas un rendez-vous passé, ni un rendez-vous déjà confirmé', async () => {
@@ -98,7 +105,7 @@ test('ne compte pas un rendez-vous passé, ni un rendez-vous déjà confirmé', 
   await ajouterRendezVous({ clientId, garageId, prestationId, decalageJours: -3, etat: 'a_confirmer' });
   await ajouterRendezVous({ clientId, garageId, prestationId, decalageJours: 2, etat: 'confirme' });
   const r = await lire(cookiePour(garagiste, 'garage'));
-  assert.deepEqual(r.corps, { n: 0 });
+  assert.equal(r.corps.n, 0);
 });
 
 test('ne compte que les rendez-vous du garage connecté', async () => {
@@ -109,8 +116,37 @@ test('ne compte que les rendez-vous du garage connecté', async () => {
   const garageB = await creerGarage(garagisteB, 'Garage B');
   await ajouterRendezVous({ clientId, garageId: garageB.garageId, prestationId: garageB.prestationId, decalageJours: 3, etat: 'a_confirmer' });
   const r = await lire(cookiePour(garagisteA, 'garage'));
-  assert.deepEqual(r.corps, { n: 0 });
+  assert.equal(r.corps.n, 0);
   await ajouterRendezVous({ clientId, garageId: garageA.garageId, prestationId: garageA.prestationId, decalageJours: 3, etat: 'a_confirmer' });
   const r2 = await lire(cookiePour(garagisteA, 'garage'));
-  assert.deepEqual(r2.corps, { n: 1 });
+  assert.equal(r2.corps.n, 1);
+});
+
+test('compte les créneaux libres à venir, toutes semaines confondues (pas seulement la semaine affichée)', async () => {
+  const garagiste = await creerUtilisateur('garage@test.com', 'garage');
+  const { garageId } = await creerGarage(garagiste, 'Garage Atlas');
+  await ajouterCreneau(garageId, 5, 'libre');
+  await ajouterCreneau(garageId, 9, 'libre');
+  await ajouterCreneau(garageId, 9, 'bloque', '10:00');
+  await ajouterCreneau(garageId, -2, 'libre');
+  const r = await lire(cookiePour(garagiste, 'garage'));
+  assert.equal(r.corps.libres, 2);
+});
+
+test('le garage confirme un rendez-vous : le statut change et la route répond 200', async () => {
+  const clientId = await creerUtilisateur('client@test.com', 'client');
+  const garagiste = await creerUtilisateur('garage@test.com', 'garage');
+  const { garageId, prestationId } = await creerGarage(garagiste, 'Garage Atlas');
+  await ajouterRendezVous({ clientId, garageId, prestationId, decalageJours: 4, etat: 'a_confirmer' });
+  const { rows } = await pool.query('SELECT id FROM rendez_vous');
+  const reponse = await fetch(`${base}/rendez-vous/${rows[0].id}/statut`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookiePour(garagiste, 'garage') },
+    body: JSON.stringify({ etat: 'confirme' }),
+  });
+  assert.equal(reponse.status, 200);
+  const { rows: etat } = await pool.query('SELECT etat FROM rendez_vous WHERE id = $1', [rows[0].id]);
+  assert.equal(etat[0].etat, 'confirme');
+  const r = await lire(cookiePour(garagiste, 'garage'));
+  assert.deepEqual(r.corps, { n: 0, libres: 0 });
 });

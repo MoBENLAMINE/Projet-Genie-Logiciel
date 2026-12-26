@@ -177,6 +177,8 @@ router.patch('/:id/statut', verifierJeton, exigerRole('garage'), async (req, res
       // T15.2 : une annulation libère les créneaux dans la même transaction.
       if (etat === 'annule') await libererCreneaux(client, id);
     });
+    // Le client est prévenu que son rendez-vous est confirmé. Après le COMMIT : un échec d'envoi n'annule rien.
+    if (etat === 'confirme') await notifierRendezVous('confirme', id);
     return res.json({ id, etat });
   } catch (err) {
     return repondreErreur(res, next, err);
@@ -211,17 +213,23 @@ router.get('/planning', verifierJeton, exigerRole('garage'), async (req, res, ne
   }
 });
 
-// GET /rendez-vous/a-confirmer : nombre de rendez-vous en attente de confirmation, à venir (tous les jours, pas seulement la semaine).
+// GET /rendez-vous/a-confirmer : { n, libres } pour le profil garagiste, sur tous les jours à venir (et pas seulement la semaine).
+// n : rendez-vous en attente de confirmation ; libres : créneaux encore libres. Heure de Casablanca.
 router.get('/a-confirmer', verifierJeton, exigerRole('garage'), async (req, res, next) => {
   try {
     const garageId = await garageDuCompte(req.utilisateur.id);
-    if (!garageId) return res.json({ n: 0 });
+    if (!garageId) return res.json({ n: 0, libres: 0 });
     const { rows } = await pool.query(
-      `SELECT COUNT(*)::int AS n FROM rendez_vous r
-       WHERE r.garage_id = $1 AND r.etat = 'a_confirmer' AND r.debut::date >= CURRENT_DATE`,
+      `SELECT
+         (SELECT COUNT(*)::int FROM rendez_vous r
+           WHERE r.garage_id = $1 AND r.etat = 'a_confirmer'
+             AND r.debut > (now() AT TIME ZONE 'Africa/Casablanca')) AS n,
+         (SELECT COUNT(*)::int FROM creneau c
+           WHERE c.garage_id = $1 AND c.statut = 'libre'
+             AND c.debut > (now() AT TIME ZONE 'Africa/Casablanca')) AS libres`,
       [garageId]
     );
-    return res.json({ n: rows[0].n });
+    return res.json({ n: rows[0].n, libres: rows[0].libres });
   } catch (err) {
     return next(err);
   }

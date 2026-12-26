@@ -4,9 +4,13 @@
 
 const pool = require('../db');
 const { envoyer } = require('./courriel');
-const { gabaritConfirmation, gabaritAnnulation } = require('./gabarits');
+const { gabaritConfirmation, gabaritAnnulation, gabaritRendezVousConfirme } = require('./gabarits');
 
-const GABARITS = { confirmation: gabaritConfirmation, annulation: gabaritAnnulation };
+const GABARITS = {
+  confirmation: gabaritConfirmation,
+  annulation: gabaritAnnulation,
+  confirme: gabaritRendezVousConfirme,
+};
 
 // Journal des envois : une ligne JSON par tentative, réussie ou non.
 function journaliser(niveau, entree) {
