@@ -94,6 +94,34 @@ function creerAuth({ limite = 10 } = {}) {
     }
   });
 
+  // Connexion de l'administrateur : même vérification que /connexion, mais un compte qui n'est pas
+  // administrateur est refusé (403) et ne reçoit aucun jeton. Le rôle administrateur n'est jamais donné à l'inscription.
+  router.post('/connexion-administrateur', limiteConnexion, async (req, res, next) => {
+    const corps = req.body || {};
+    if (typeof corps.email !== 'string' || typeof corps.mot_de_passe !== 'string') {
+      return res.status(400).json({ erreur: 'E-mail et mot de passe requis.' });
+    }
+    try {
+      const { rows } = await pool.query(
+        'SELECT id, role, mot_de_passe FROM utilisateur WHERE lower(email) = lower($1)',
+        [corps.email.trim()]
+      );
+      const compte = rows[0];
+      const valide = compte && (await argon2.verify(compte.mot_de_passe, corps.mot_de_passe));
+      if (!valide) {
+        return res.status(401).json({ erreur: 'Identifiants incorrects.' });
+      }
+      if (compte.role !== 'administrateur') {
+        return res.status(403).json({ erreur: 'Ce compte n’est pas un compte administrateur.' });
+      }
+      const jeton = jwt.sign({ sub: compte.id, role: compte.role }, process.env.JWT_SECRET, { expiresIn: '2h' });
+      res.cookie('jeton', jeton, { ...optionsCookie, maxAge: DUREE_JETON_MS });
+      return res.json({ id: compte.id, role: compte.role });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   // T02.4 : POST /auth/deconnexion efface le cookie.
   router.post('/deconnexion', (req, res) => {
     res.clearCookie('jeton', optionsCookie);
