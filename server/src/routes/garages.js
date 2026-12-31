@@ -11,6 +11,7 @@ const router = express.Router();
 // Les champs obligatoires (BF2) : tout sauf le téléphone.
 const CHAMPS_OBLIGATOIRES = ['nom', 'adresse', 'ville', 'horaires'];
 
+// Renvoie une erreur 400 si un champ obligatoire est absent ou vide, sinon null.
 function valider(corps) {
   const manquants = CHAMPS_OBLIGATOIRES.filter(
     (c) => typeof corps[c] !== 'string' || corps[c].trim() === ''

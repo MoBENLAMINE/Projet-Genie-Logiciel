@@ -13,7 +13,7 @@ class ErreurMetier extends Error {
   }
 }
 
-// Format SQL d'une date naïve en UTC, comparable à creneau.debut (TIMESTAMP).
+// Nombre de créneaux de 30 minutes occupés par une prestation de `dureeMin` minutes (arrondi au supérieur).
 function nombreDeCreneaux(dureeMin) {
   return Math.ceil(dureeMin / 30);
 }
@@ -37,14 +37,13 @@ async function suggestionsLibres(client, garageId, nombreCreneaux, limite = 3) {
 // Doit être appelée à l'intérieur d'une transaction (BEGIN ... COMMIT) ouverte par l'appelant.
 async function reserverCreneaux(client, { rdvId, garageId, dureeMin, debut }) {
   const n = nombreDeCreneaux(dureeMin);
-  const fin = `${debut}`;
   // Verrouille les créneaux demandés et compte ceux qui sont libres sur la plage.
   const { rows: libres } = await client.query(
     `SELECT id FROM creneau
      WHERE garage_id = $1 AND statut = 'libre'
        AND debut >= $2::timestamp AND debut < $2::timestamp + ($3 * interval '30 minutes')
      FOR UPDATE`,
-    [garageId, fin, n]
+    [garageId, debut, n]
   );
   if (libres.length !== n) {
     const suggestions = await suggestionsLibres(client, garageId, n);
@@ -55,7 +54,7 @@ async function reserverCreneaux(client, { rdvId, garageId, dureeMin, debut }) {
     `UPDATE creneau SET statut = 'reserve', rendez_vous_id = $1
      WHERE garage_id = $2 AND statut = 'libre'
        AND debut >= $3::timestamp AND debut < $3::timestamp + ($4 * interval '30 minutes')`,
-    [rdvId, garageId, fin, n]
+    [rdvId, garageId, debut, n]
   );
   if (res.rowCount !== n) {
     throw new ErreurMetier(409, 'Ce créneau est déjà pris. Veuillez réessayer.');
