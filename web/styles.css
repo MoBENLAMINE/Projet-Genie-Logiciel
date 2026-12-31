@@ -618,6 +618,7 @@ div.nav-compte { gap: 8px; }
   .bloc.rendez-vous.a_confirmer { background: var(--ambre-clair); }
   .bloc.rendez-vous.termine { background: var(--trait); }
   .bloc .pastille { background: #fff; }
+  .bloc > .btn { margin-left: auto; }
   .bloc-heures { flex: none; width: 48px; font-variant-numeric: tabular-nums; }
   .bloc-heures b, .bloc .grandit b { display: block; color: var(--encre); }
   .jour-ferme { padding: 24px 20px; border-radius: 12px; background: var(--brume); }
