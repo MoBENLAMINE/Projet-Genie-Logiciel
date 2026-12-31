@@ -1,0 +1,34 @@
+name: Rappels de rendez-vous 24 h
+
+# Appelle chaque heure la route qui envoie les rappels (US17). Vercel n'exécute pas de tâche planifiée
+# (node-cron ne peut pas tourner là-bas) : c'est donc GitHub Actions qui déclenche l'envoi.
+# Une heure de marge : la fenêtre du rappel dure 2 h (23 h à 25 h avant le rendez-vous), chaque rendez-vous
+# est donc vu au moins une fois, et jamais rappelé deux fois (voir services/rappels.js).
+# Secret requis dans GitHub (Settings > Secrets and variables > Actions) :
+#   CRON_SECRET : le même secret que la variable CRON_SECRET de Vercel (jamais écrit dans le dépôt)
+# Variable facultative : APP_URL (par défaut https://garabat-api.vercel.app)
+
+on:
+  schedule:
+    - cron: "15 * * * *"   # 15 minutes après chaque heure
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rappels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Déclencher l'envoi des rappels
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://garabat-api.vercel.app' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Secret CRON_SECRET absent : rien n'est envoyé." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/taches/rappels"

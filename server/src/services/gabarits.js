@@ -71,4 +71,20 @@ function gabaritRendezVousConfirme({ nomClient, nomGarage, prestation, debut }) 
   };
 }
 
-module.exports = { gabaritConfirmation, gabaritAnnulation, gabaritRendezVousConfirme, formaterDebut };
+// Rappel envoyé environ 24 h avant le rendez-vous (US17), seulement pour un rendez-vous confirmé.
+function gabaritRappel({ nomClient, nomGarage, prestation, debut }) {
+  return {
+    sujet: `Rappel : rendez-vous demain chez ${nomGarage}`,
+    texte: [
+      `Bonjour ${nomClient},`,
+      '',
+      `Ceci est un rappel : vous avez rendez-vous demain chez ${nomGarage}.`,
+      `Garage : ${nomGarage}`,
+      `Prestation : ${prestation}`,
+      `Date et heure : ${formaterDebut(debut)}`,
+      pied(),
+    ].join('\n'),
+  };
+}
+
+module.exports = { gabaritConfirmation, gabaritAnnulation, gabaritRendezVousConfirme, gabaritRappel, formaterDebut };
