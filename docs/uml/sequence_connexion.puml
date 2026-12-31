@@ -1,0 +1,35 @@
+@startuml sequence_connexion
+' Diagramme de séquence : inscription, connexion et accès protégé (T02.1, T02.2, T02.6)
+title Inscription, connexion et accès protégé
+actor "Utilisateur" as U
+participant "Application Express" as APP
+participant "verifierJeton / exigerRole" as MW
+database "PostgreSQL" as DB
+
+U -> APP : POST /auth/inscription {email, motDePasse, role}
+APP -> DB : INSERT utilisateur (mot de passe haché)
+DB --> APP : id
+APP --> U : 201 Créé
+
+U -> APP : POST /auth/connexion {email, motDePasse}
+APP -> DB : SELECT utilisateur WHERE lower(email)
+DB --> APP : ligne utilisateur
+APP -> APP : vérifier le mot de passe, signer le jeton (HS256)
+APP --> U : 200 + Set-Cookie jeton (HttpOnly; Secure; SameSite; Max-Age=7200)
+
+U -> APP : GET /admin/garages (cookie jeton)
+APP -> MW : verifierJeton
+alt pas de cookie ou jeton invalide
+  MW --> U : 401 Connexion requise
+else jeton valide
+  MW -> MW : exigerRole('administrateur')
+  alt rôle client
+    MW --> U : 403 Accès refusé
+  else rôle administrateur
+    MW --> APP : req.utilisateur = {id, role}
+    APP -> DB : SELECT garages en attente
+    DB --> APP : liste
+    APP --> U : 200 [garages]
+  end
+end
+@enduml

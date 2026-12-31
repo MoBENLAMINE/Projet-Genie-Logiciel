@@ -1,0 +1,76 @@
+@startuml classes
+' Diagramme de classes aligné sur db/schema_garage.sql (partie garagiste).
+' Les noms d'attributs sont ceux des colonnes SQL, les types sont ceux de la base.
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+
+enum Role {
+  client
+  garage
+  administrateur
+}
+enum StatutGarage {
+  en_attente
+  valide
+  refuse
+}
+enum TypePrestation {
+  vidange
+  freins
+  diagnostic
+  revision
+}
+enum StatutCreneau {
+  libre
+  reserve
+  bloque
+}
+
+class Utilisateur {
+  id : SERIAL
+  nom : VARCHAR(120)
+  email : VARCHAR(255) <<unique, insensible à la casse>>
+  mot_de_passe : VARCHAR(255) <<haché argon2id>>
+  role : VARCHAR(20) <<CHECK role>>
+}
+
+class Garage {
+  id : SERIAL
+  utilisateur_id : INTEGER <<unique>>
+  nom : VARCHAR(150)
+  adresse : VARCHAR(255)
+  ville : VARCHAR(100)
+  horaires : VARCHAR(255)
+  telephone : VARCHAR(30) <<facultatif>>
+  statut : VARCHAR(20) = 'en_attente'
+}
+
+class Prestation {
+  id : SERIAL
+  garage_id : INTEGER
+  type : VARCHAR(20)
+  duree_min : INTEGER <<multiple de 30, > 0>>
+  prix_mad : NUMERIC(10,2) <<>= 0>>
+}
+
+class Creneau {
+  id : SERIAL
+  garage_id : INTEGER
+  debut : TIMESTAMP <<unique avec garage_id>>
+  statut : VARCHAR(20) = 'libre'
+  rendez_vous_id : INTEGER <<renseigné si reserve>>
+}
+
+class RendezVous <<prévu Sprint 2>> {
+  id : SERIAL
+  ' attributs à définir au Sprint 2
+}
+
+Utilisateur "1" -- "0..1" Garage : gère >
+Garage "1" -- "0..*" Prestation : propose >
+Garage "1" -- "0..*" Creneau : planifie >
+Creneau "0..1" -- "0..1" RendezVous : réserve >
+Prestation "1" -- "0..*" RendezVous : concerne >
+
+' Enumérations : valeurs des contraintes CHECK du schéma SQL
+@enduml

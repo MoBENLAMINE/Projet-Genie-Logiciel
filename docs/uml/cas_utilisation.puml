@@ -1,0 +1,48 @@
+@startuml cas_utilisation
+' Diagramme de cas d'utilisation global (Client, Garagiste, Administrateur)
+' Les UC garagiste reprennent docs/diagrammes/cas_utilisation_garage.puml (UC5, UC6).
+!pragma layout smetana
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Client" as C
+actor "Garagiste" as G
+actor "Administrateur" as A
+
+rectangle "Application de réservation de garages mécaniques (Rabat)" {
+  usecase "S'inscrire" as UC_ins
+  usecase "Se connecter / se déconnecter" as UC_con
+  usecase "Rechercher un garage et ses prestations" as UC_rech
+  usecase "Prendre un rendez-vous (créneau libre)" as UC_rdv
+  usecase "Annuler son rendez-vous" as UC_annrdv
+
+  usecase "Gérer le profil du garage (BF2)" as UC_profil
+  usecase "Gérer les prestations (BF3)" as UC_presta
+  usecase "Ouvrir des disponibilités (BF6, BF8)" as UC_dispo
+  usecase "Voir le planning (BF8)" as UC_planning
+  usecase "Confirmer ou annuler un rendez-vous (BF8, BF9)" as UC_gerrdv
+  usecase "Bloquer des créneaux (BF8)" as UC_bloq
+
+  usecase "Valider ou refuser un garage (BF10)" as UC_valid
+}
+
+C --> UC_ins
+C --> UC_con
+C --> UC_rech
+C --> UC_rdv
+C --> UC_annrdv
+
+G --> UC_con
+G --> UC_profil
+G --> UC_presta
+G --> UC_dispo
+G --> UC_planning
+G --> UC_gerrdv
+G --> UC_bloq
+
+A --> UC_con
+A --> UC_valid
+
+UC_rdv ..> UC_rech : <<include>>
+UC_presta ..> UC_profil : <<include>>
+@enduml

@@ -1,0 +1,58 @@
+@startuml sequence_prestations
+' Diagramme de séquence : profil du garage puis gestion des prestations (US03, US04)
+title Gestion du profil et des prestations par le garagiste
+actor "Garagiste" as G
+participant "Routes /garages et /prestations" as R
+participant "verifierJeton + exigerRole('garage')" as MW
+participant "garageDuCompte()" as GC
+database "PostgreSQL" as DB
+
+G -> R : PUT /garages/moi {nom, adresse, ville, horaires, telephone?}
+R -> MW : contrôle jeton et rôle garage
+R -> R : valider : champs obligatoires (BF2)
+alt champ manquant
+  R --> G : 400 Champs obligatoires manquants
+else valide
+  R -> DB : INSERT garage ... ON CONFLICT (utilisateur_id) DO UPDATE
+  DB --> R : fiche garage (statut en_attente à la création)
+  R --> G : 200 fiche garage
+end
+
+G -> R : POST /prestations {type, duree_min, prix_mad}
+R -> MW : contrôle jeton et rôle garage
+R -> R : valider (BF3) : type connu, duree_min multiple de 30, prix >= 0
+alt donnée invalide
+  R --> G : 400 message d'erreur
+else valide
+  R -> GC : garageDuCompte(utilisateur.id)
+  GC -> DB : SELECT id FROM garage WHERE utilisateur_id
+  alt pas de fiche garage
+    R --> G : 409 Créez d'abord le profil de votre garage
+  else fiche trouvée
+    R -> DB : INSERT prestation (garage_id, ...)
+    R --> G : 201 prestation
+  end
+end
+
+G -> R : PUT /prestations/:id {type, duree_min, prix_mad}
+R -> GC : garageDuCompte(utilisateur.id)
+R -> DB : UPDATE prestation WHERE id AND garage_id
+alt prestation d'un autre garage ou inexistante
+  R --> G : 404 Prestation introuvable
+else
+  R --> G : 200 prestation modifiée
+end
+
+G -> R : DELETE /prestations/:id
+R -> GC : garageDuCompte(utilisateur.id)
+R -> DB : DELETE prestation WHERE id AND garage_id
+alt rowCount = 0
+  R --> G : 404 Prestation introuvable
+else
+  R --> G : 204 (sans contenu)
+end
+note over R
+  La règle « refuser la suppression si un rendez-vous est à venir » (T04.4)
+  dépend de la table rendez_vous : elle n'est pas encore codée (Sprint 2).
+end note
+@enduml
