@@ -277,7 +277,7 @@ function planningDuJour(lundi, jours, creneaux, rdvs) {
     const horaire = (b) => el('span', { className: 'bloc-heures' }, el('b', {}, heureDe(b.debut)), el('small', {}, heureDe(b.fin)));
     const ligne = (b) => {
       const r = b.statut === 'reserve' && rdvs.find((x) => x.id === b.rdv);
-      if (!r) return el('li', { className: `bloc ${b.statut}` }, horaire(b), b.statut === 'libre' ? 'Libre' : 'Fermé');
+      if (!r) return el('li', { className: `bloc ${b.statut}` }, horaire(b), libelleBloc(b.statut), actionBlocage(b));
       return el('li', {}, el('button', { type: 'button', className: `bloc rendez-vous ${r.etat || ''}`, onclick: () => ouvrirRendezVous(r) },
         horaire(b), el('span', { className: 'grandit' }, el('b', {}, PRESTATIONS[r.prestation]?.nom || 'Rendez-vous'), el('small', {}, r.client || 'Client')),
         r.etat && pastille(...ETATS_RDV[r.etat])));
@@ -289,6 +289,30 @@ function planningDuJour(lundi, jours, creneaux, rdvs) {
   }
   dessiner();
   return zone;
+}
+
+// US14 : un créneau libre peut être bloqué (il n'est plus réservable), un créneau bloqué peut être rouvert.
+// Un créneau réservé n'a pas de bouton : il faut d'abord annuler le rendez-vous.
+const libelleBloc = (statut) => (statut === 'libre' ? 'Libre' : statut === 'bloque' ? 'Bloqué' : 'Fermé');
+
+function actionBlocage(b) {
+  if (b.statut !== 'libre' && b.statut !== 'bloque') return null;
+  const bloquer = b.statut === 'libre';
+  return bouton(bloquer ? 'Bloquer' : 'Débloquer', {
+    genre: 'clair',
+    onclick: (e) => pendant(e.currentTarget, async () => {
+      try {
+        const reponse = await api(`/creneaux/${bloquer ? 'bloquer' : 'debloquer'}`, { methode: 'POST', corps: { debut: b.debut, fin: b.fin } });
+        if (bloquer) notifier(reponse.bloques > 0 ? 'Créneau bloqué : il n’est plus réservable.' : 'Ce créneau n’était plus libre.', reponse.bloques === 0);
+        else notifier(reponse.debloques > 0 ? 'Créneau rouvert : il est de nouveau réservable.' : 'Ce créneau n’était plus bloqué.');
+        naviguer();
+        return reponse;
+      } catch (err) {
+        notifier(err.message, true);
+        return null;
+      }
+    }),
+  });
 }
 
 function ouvrirRendezVous(r) {
@@ -359,7 +383,7 @@ function ouvrirCreneaux(lundi) {
       el('div', { className: 'champs egaux' }, du.bloc, au.bloc),
       el('div', { className: 'champs egaux' }, de.bloc, a.bloc),
       el('fieldset', { className: 'durees' }, el('legend', {}, 'Jours'), el('div', {}, jours)),
-      el('p', { className: 'petit gris' }, 'Pour garder une pause, ouvrez le matin puis l’après-midi séparément. Un créneau ouvert ne peut pas encore être refermé depuis le site.'),
+      el('p', { className: 'petit gris' }, 'Pour garder une pause, ouvrez le matin puis l’après-midi séparément. Pour fermer un créneau libre, bloquez-le depuis le planning du jour.'),
       erreur, valider);
     return formulaire;
   });
