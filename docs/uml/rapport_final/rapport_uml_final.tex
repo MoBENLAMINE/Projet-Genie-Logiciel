@@ -1,0 +1,160 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage[french]{babel}
+\usepackage[margin=2.2cm,top=2.4cm,bottom=2.2cm,headheight=14pt]{geometry}
+\usepackage{graphicx,xcolor,booktabs,array,float,fancyhdr,titlesec,enumitem,caption,pdflscape}
+\definecolor{bleu}{RGB}{31,78,121}
+\usepackage[colorlinks,linkcolor=bleu,urlcolor=bleu,pdftitle={Rapport : modélisation UML},pdfauthor={BENLAMINE Mohammed et BOUSHABA Zakariyae}]{hyperref}
+\titleformat{\section}{\Large\bfseries\color{bleu}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{bleu}}{\thesubsection}{0.6em}{}
+\setlist[itemize]{label=\textbullet,itemsep=3pt,topsep=4pt,leftmargin=1.4em}
+\captionsetup{font=small,skip=6pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\pagestyle{fancy}\fancyhf{}
+\lhead{Rapport --- Modélisation UML}\rhead{31 décembre 2026}\cfoot{Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{4cm}
+{\Huge\bfseries\color{bleu} Rapport\par}
+\vspace{0.6cm}
+{\Large\bfseries Modélisation UML de l'application Garabat\par}
+\vspace{1.2cm}
+{\large Réservation en ligne de garages mécaniques à Rabat\par}
+\vspace{1.6cm}
+{\large BENLAMINE Mohammed \& BOUSHABA Zakariyae\par}
+\vspace{0.3cm}
+{\normalsize Génie Logiciel --- 2\textsuperscript{e} année Génie MIS, EMI\par}
+\vspace{1.4cm}
+{\normalsize À l'attention de Mme Asmae RETBI\par}
+\vspace{0.3cm}
+{\normalsize 31 décembre 2026\par}
+\vfill
+\end{titlepage}
+
+\section{Introduction}
+Ce rapport présente la modélisation UML de notre application. Il regroupe les dix diagrammes que nous avons réalisés avec \textbf{StarUML} : le diagramme de cas d'utilisation, le diagramme de classes, et huit diagrammes de séquence.
+
+Les diagrammes décrivent l'application telle qu'elle est aujourd'hui sur la branche principale du dépôt : l'inscription et la connexion, la validation des garages par l'administrateur, la gestion des prestations et des disponibilités, la prise de rendez-vous, sa confirmation par le garage, son annulation ou son changement par le client, et le rappel envoyé 24 heures avant le rendez-vous.
+
+Chaque diagramme est suivi d'une courte explication. Les diagrammes sont exportés directement depuis le projet StarUML (fichier \texttt{Garabat-UML-final.mdj}).
+
+\section{Diagramme de cas d'utilisation}
+Le système est représenté par le cadre \emph{Garabat : réservation de garages à Rabat}. Quatre acteurs interagissent avec lui :
+\begin{itemize}
+\item le \textbf{Client}, qui s'inscrit, compare et recherche des garages, prend, consulte, change et annule ses rendez-vous ;
+\item le \textbf{Garagiste}, qui gère le profil de son garage et ses prestations, ouvre et bloque ses créneaux, consulte son planning et confirme, annule ou termine les rendez-vous ;
+\item l'\textbf{Administrateur}, qui valide ou refuse les garages inscrits ;
+\item le \textbf{Planificateur (GitHub Actions)}, acteur technique qui déclenche chaque heure l'envoi des rappels.
+\end{itemize}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{figures/d01.png}
+\caption{Diagramme de cas d'utilisation}
+\end{figure}
+Les trois acteurs humains héritent d'un acteur abstrait \textbf{Utilisateur} : ils partagent donc le cas \emph{Se connecter}. Deux relations \emph{« include »} indiquent qu'un cas en utilise obligatoirement un autre : prendre un rendez-vous suppose de rechercher un garage, et gérer les prestations suppose d'avoir d'abord géré le profil du garage.
+
+\clearpage
+\begin{landscape}
+\section{Diagramme de classes}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.84\textheight,keepaspectratio]{figures/d02.png}
+\caption{Diagramme de classes}
+\end{figure}
+\end{landscape}
+Le diagramme de classes reprend les tables de la base PostgreSQL. Il comporte cinq classes :
+\begin{itemize}
+\item \textbf{Utilisateur} (identifiant, nom, e-mail, mot de passe privé et rôle) ;
+\item \textbf{Garage} (nom, adresse, ville, horaires, téléphone et statut de validation) ;
+\item \textbf{Prestation} (type, durée et prix) ;
+\item \textbf{Creneau} (début et statut : libre, réservé ou bloqué) ;
+\item \textbf{RendezVous} (début, état et date de rappel).
+\end{itemize}
+Les méthodes de chaque classe correspondent aux actions de l'application. Par exemple, \emph{dureeValide()} vérifie qu'une prestation dure un multiple de 30 minutes, et \emph{delaiSuffisant()} vérifie qu'un rendez-vous peut encore être annulé ou changé, c'est-à-dire qu'il commence dans plus de 2 heures.
+
+Les traits pleins sont des associations, avec leurs multiplicités : un compte garagiste gère au plus un garage, un garage propose plusieurs prestations et ouvre plusieurs créneaux, un rendez-vous porte sur une prestation et occupe au moins un créneau, et un client peut prendre plusieurs rendez-vous.
+
+Les flèches en pointillés relient les classes aux énumérations (\emph{Role}, \emph{StatutGarage}, \emph{TypePrestation}, \emph{StatutCreneau}, \emph{EtatRdv}) : elles indiquent qu'un attribut ne peut prendre que les valeurs d'une liste fixe, comme les contraintes \texttt{CHECK} de la base.
+
+\clearpage
+\section{Diagrammes de séquence}
+Les huit diagrammes suivants décrivent le déroulement des échanges entre le navigateur, l'application Express, la base de données et, pour certains, le service d'envoi d'e-mails. Les messages pleins sont des appels, les messages en pointillés sont des réponses, et les cadres \textbf{alt} regroupent les cas possibles (cas normal et cas d'erreur, avec le code HTTP renvoyé).
+\medskip
+\subsection*{Séquence 1 : inscription et connexion}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{figures/d03.png}
+\caption{Séquence 1 : inscription et connexion}
+\end{figure}
+\textbf{Explication.} L'utilisateur s'inscrit avec \texttt{POST /\allowbreak{}auth/\allowbreak{}inscription}. Le mot de passe est haché (argon2id) avant l'insertion en base. Puis il se connecte avec \texttt{POST /\allowbreak{}auth/\allowbreak{}connexion} : si le mot de passe est correct, le serveur renvoie un cookie \texttt{jeton} (HttpOnly, valable 2 heures). Pour une route protégée, le middleware \emph{verifierJeton} répond 401 si le jeton est absent ou expiré, et 403 si le rôle n'est pas autorisé.
+
+\newpage
+\subsection*{Séquence 2 : validation d'un garage par l'administrateur}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{figures/d04.png}
+\caption{Séquence 2 : validation d'un garage par l'administrateur}
+\end{figure}
+\textbf{Explication.} L'administrateur se connecte par une route réservée (\texttt{/\allowbreak{}auth/\allowbreak{}connexion-administrateur}) : un compte qui n'est pas administrateur reçoit 403 et aucun jeton. Il consulte ensuite les garages en attente (\texttt{GET /\allowbreak{}admin/\allowbreak{}garages?\allowbreak{}statut=\allowbreak{}en\_attente}), puis valide ou refuse une fiche (\texttt{PATCH /\allowbreak{}admin/\allowbreak{}garages/\allowbreak{}:id/\allowbreak{}statut}). Seul un garage validé apparaît dans les recherches des clients.
+
+\newpage
+\subsection*{Séquence 3 : gestion des prestations}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{figures/d05.png}
+\caption{Séquence 3 : gestion des prestations}
+\end{figure}
+\textbf{Explication.} Le garagiste envoie \texttt{POST /\allowbreak{}prestations}. Le middleware vérifie son jeton et son rôle. Si la durée n'est pas un multiple de 30 minutes ou si le prix est négatif, la route répond 400. Sinon, la fonction \emph{garageDuCompte()} retrouve le garage du compte connecté, la prestation est insérée et la route répond 201.
+
+\newpage
+\subsection*{Séquence 4 : prise de rendez-vous}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{figures/d06.png}
+\caption{Séquence 4 : prise de rendez-vous}
+\end{figure}
+\textbf{Explication.} Le client recherche un garage, consulte les créneaux de 30 minutes du jour choisi, puis envoie sa demande. La réservation se fait dans une transaction : si tous les créneaux nécessaires sont libres, ils passent à l'état \emph{réservé} et le rendez-vous est enregistré en attente de confirmation (201). Si un créneau a été pris entre-temps, toute la transaction est annulée et le client reçoit 409 avec trois créneaux proposés.
+
+\newpage
+\subsection*{Séquence 5 : confirmation par le garage}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{figures/d07.png}
+\caption{Séquence 5 : confirmation par le garage}
+\end{figure}
+\textbf{Explication.} Le garagiste consulte son planning, puis change l'état d'un rendez-vous (\texttt{PATCH /\allowbreak{}rendez-vous/\allowbreak{}:id/\allowbreak{}statut}). Il ne peut agir que sur ses propres rendez-vous, sinon 404. Une annulation libère les créneaux dans la même transaction. Une confirmation déclenche l'e-mail « rendez-vous confirmé » envoyé au client, après l'enregistrement.
+
+\newpage
+\subsection*{Séquence 6 : annulation et changement par le client}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{figures/d08.png}
+\caption{Séquence 6 : annulation et changement par le client}
+\end{figure}
+\textbf{Explication.} L'annulation et le changement sont refusés à moins de 2 heures du rendez-vous (409). Pour un changement, les anciens créneaux sont libérés puis les nouveaux sont réservés dans la même transaction. Si le nouveau créneau est pris, la transaction est annulée et l'ancien horaire reste valable.
+
+\newpage
+\subsection*{Séquence 7 : blocage de créneaux par le garage}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{figures/d09.png}
+\caption{Séquence 7 : blocage de créneaux par le garage}
+\end{figure}
+\textbf{Explication.} Le garagiste bloque une plage horaire pour ne plus recevoir de demandes. Si un rendez-vous occupe la plage, le blocage est refusé en entier (409) : le garagiste doit d'abord annuler ce rendez-vous. Sinon, les créneaux libres de la plage passent à l'état \emph{bloqué}. Le déblocage fait le chemin inverse.
+
+\newpage
+\subsection*{Séquence 8 : rappel par e-mail 24 heures avant le rendez-vous}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{figures/d10.png}
+\caption{Séquence 8 : rappel par e-mail 24 heures avant le rendez-vous}
+\end{figure}
+\textbf{Explication.} Vercel n'exécute pas de tâche planifiée. C'est donc GitHub Actions qui appelle chaque heure \texttt{POST /\allowbreak{}taches/\allowbreak{}rappels}, avec un secret partagé. Le service réclame les rendez-vous confirmés dont le début tombe entre 23 et 25 heures plus tard, et marque leur date de rappel avant d'envoyer l'e-mail. Ainsi, un rendez-vous n'est jamais rappelé deux fois. Si l'envoi échoue, la réclamation est annulée et le rappel sera réessayé à l'exécution suivante.
+
+\section{Conclusion}
+Ces diagrammes décrivent l'application dans son état actuel. Le cas d'utilisation fixe le périmètre et les rôles, le diagramme de classes structure les données et leurs opérations, et les séquences montrent le comportement réel de l'API : l'authentification par jeton, le contrôle des rôles, la réservation en transaction, et la gestion des erreurs. Les règles métier (durée en multiples de 30 minutes, délai de 2 heures, blocage des créneaux, rappel 24 heures) y apparaissent explicitement.
+
+\end{document}
