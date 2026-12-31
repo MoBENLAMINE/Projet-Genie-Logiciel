@@ -48,7 +48,7 @@ async function reserverCreneaux(client, { rdvId, garageId, dureeMin, debut }) {
   );
   if (libres.length !== n) {
     const suggestions = await suggestionsLibres(client, garageId, n);
-    throw new ErreurMetier(409, 'Ce créneau est déjà pris. Voici d’autres créneaux disponibles.', { suggestions });
+    throw new ErreurMetier(409, 'Ce créneau est déjà pris. Voici d'autres créneaux disponibles.', { suggestions });
   }
   // T10.1 : mise à jour conditionnelle, puis contrôle du nombre de lignes modifiées.
   const res = await client.query(
